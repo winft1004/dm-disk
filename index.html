@@ -177,7 +177,7 @@ const iso=n=>new Date(n*864e5).toISOString().slice(0,10);
 const store={get(k){try{return localStorage.getItem('dmdisk-'+k)||''}catch{return ''}},set(k,v){try{v?localStorage.setItem('dmdisk-'+k,v):localStorage.removeItem('dmdisk-'+k)}catch{}}};
 
 /* ---------- 서버 통신 ---------- */
-const auth={token:store.get('token'),view:store.get('view')};
+const auth={token:store.get('token'),view:store.get('view'),name:store.get('name')};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2);
 const API='https://script.google.com/macros/s/AKfycbzTsLN3FO_fNNxPRsflXtZg39wBmKdTkLOYHHXkbVVR1MNWGIfJr2VUplmNljcpHHZrpQ/exec';
 async function call(action,p,again){
@@ -199,6 +199,7 @@ async function refresh(quiet){
   catch(e){
     if(e.code==='LOGIN'){auth.token='';store.set('token','');busy=false;toast(e.message);return refresh(quiet)}
     if(e.code==='VIEW'){auth.view='';store.set('view','');$('src').textContent='열람코드가 필요합니다.';askCode('view',e.message)}
+    else if(e.code==='NAME')askCode('view',auth.name?e.message:'');
     else if(!quiet||!D)$('notice').innerHTML=`<div class="notice"><b>현황을 불러오지 못했습니다</b><div>${esc(e.message)}</div></div>`;
   }finally{busy=false;$('refresh').disabled=false}
 }
@@ -313,11 +314,11 @@ async function send(form,action,p,done){
 const val=f=>Object.fromEntries(new FormData(f));
 function askCode(type,msg=''){
   const ad=type==='login';
-  open(`${ad?head('관리자 로그인','이 기기에서는 다음부터 코드를 묻지 않습니다.'):head('열람코드 입력','담당자에게 받은 코드를 입력해 주세요.')}<form><div class="f"><label class="w">${ad?'관리자 코드':'열람코드'}<input name="code" type="password" autocomplete="off" autocapitalize="none" required></label></div><div class="err" role="alert">${esc(msg)}</div><div class="acts"><button class="primary">확인</button></div></form>`);
-  const f=dlg.querySelector('form');f.code.focus();
+  open(`${ad?head('관리자 로그인','이 기기에서는 다음부터 코드를 묻지 않습니다.'):head('현황판 열기','처음 한 번만 입력합니다. 이름과 접속 시각이 기록됩니다.')}<form><div class="f">${ad?'':`<label class="w">이름<input name="who" minlength="2" maxlength="20" autocomplete="name" value="${esc(auth.name)}" required></label>`}<label class="w">${ad?'관리자 코드':'열람코드'}<input name="code" type="password" autocomplete="off" autocapitalize="none" value="${ad?'':esc(auth.view)}" required></label></div><div class="err" role="alert">${esc(msg)}</div><div class="acts"><button class="primary">확인</button></div></form>`);
+  const f=dlg.querySelector('form');(ad||auth.name?f.code:f.who).focus();
   f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector('.primary'),er=f.querySelector('.err');b.disabled=true;er.textContent='';
     try{if(ad){const r=await call('login',{code:f.code.value});auth.token=r.token;store.set('token',r.token)}
-      else{const d=f.code.value;auth.view=d;await call('get');store.set('view',d)}
+      else{const d=f.code.value,n=f.who.value.trim();auth.view=d;auth.name=n;await call('get');store.set('view',d);store.set('name',n)}
       dlg.close();busy=false;await refresh();if(ad)toast('로그인했습니다.')}
     catch(x){if(!ad)auth.view='';er.textContent=x.message}finally{b.disabled=false}}
 }
