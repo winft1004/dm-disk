@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DM DISK 가공현황판</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#f9f9f9" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#0b0b0b" media="(prefers-color-scheme:dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="가공현황">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root{color-scheme:light;--page:#f9f9f9;--surface:#fff;--ink:#191919;--ink2:#666;--grid:#e7e7e7;--axis:#c2c2c2;--line:rgba(11,11,11,.10);
+--done:#257de0;--broken:#f47230;--etc:#00b894;--rest:#b4b4b4;--hover:#f3f6fa;--warnbg:#fff6df;--warn:#fbb315;--crit:#dc3c3d;--good:#0aac23}
+@media screen and (prefers-color-scheme:dark){:root{color-scheme:dark;--page:#0b0b0b;--surface:#191919;--ink:#efefef;--ink2:#9c9c9c;--grid:#303030;--axis:#474747;--line:rgba(255,255,255,.10);
+--done:#338ced;--broken:#e76624;--etc:#00a888;--rest:#686868;--hover:#22272d;--warnbg:#2e2612}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:14px/1.45 system-ui,"Segoe UI","Malgun Gothic",sans-serif;word-break:keep-all}
+main{max-width:1560px;margin:0 auto;padding:20px 24px 40px}
+header{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;margin-bottom:16px}
+h1{font-size:24px;margin:0}
+.src{color:var(--ink2);flex:1;min-width:220px}
+button,select,input{font:inherit;color:inherit;background:var(--surface);border:1px solid var(--axis);border-radius:6px;padding:7px 11px}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--done);outline-offset:1px}
+.primary{background:#2370cd;border-color:#2370cd;color:#fff;font-weight:600}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center}
+.filters label{display:flex;gap:6px;align-items:center;color:var(--ink2)}
+.filters label>*{color:var(--ink)}
+.kpis{display:grid;grid-template-columns:1.5fr repeat(4,1fr);gap:12px;margin-bottom:12px}
+.kpi .l{color:var(--ink2)}.kpi .v{font-size:32px;font-weight:650;line-height:1.2}.kpi.hero .v{font-size:52px;line-height:1.05}
+.kpi .s{color:var(--ink2);font-size:13px;margin-top:4px}
+.notice{background:var(--warnbg);border-radius:8px;padding:12px 16px;margin-bottom:12px}
+.notice ul{margin:4px 0 0;padding-left:20px}
+.charts{display:grid;grid-template-columns:2fr 1fr;gap:12px;margin-bottom:12px}
+h2{font-size:16px;margin:0}
+.sub{color:var(--ink2);font-size:13px;margin:2px 0 10px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--ink2)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
+svg{display:block;width:100%}svg text{fill:var(--ink2);font-size:12px}svg text.val{fill:var(--ink);font-weight:600}
+.hit{fill:transparent}.hit:hover{fill:var(--ink);fill-opacity:.05}
+.mrow{display:grid;grid-template-columns:84px 1fr 36px;gap:10px;align-items:center;padding:8px 0}
+.mrow:hover{background:var(--hover)}
+.mbar{height:18px;background:var(--rest);border-radius:0 4px 4px 0}.mrow b{text-align:right;font-variant-numeric:tabular-nums}
+.thead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 20px;margin-bottom:10px}
+.wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;white-space:nowrap}
+th,td{padding:7px 9px;border-bottom:1px solid var(--grid);text-align:left}
+th{font-size:13px;font-weight:600;color:var(--ink2);border-bottom-color:var(--axis)}
+th span{cursor:pointer}
+.n{text-align:right;font-variant-numeric:tabular-nums}.n.zero{color:var(--ink2);opacity:.55}
+tbody tr.r{cursor:pointer}tbody tr.r:hover{background:var(--hover)}
+tr.fin td{color:var(--ink2)}
+td.rest{font-weight:700;font-size:16px}
+.st{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.st svg{width:14px;height:14px;flex:none}
+.seg{display:flex;gap:2px;width:150px;height:8px}.seg i{border-radius:4px;min-width:3px}
+.open{all:unset;cursor:pointer;font-weight:600}.open:focus-visible{outline:2px solid var(--done)}
+.long{font-weight:700;color:var(--ink)}.long::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--warn);margin-right:5px}
+.hist{background:var(--page)}.hist ol{margin:0;padding:4px 0 4px 20px;columns:3;max-width:900px}
+tfoot td{font-weight:700;border-top:2px solid var(--axis);border-bottom:0}
+.empty{padding:24px;text-align:center;color:var(--ink2)}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--surface);padding:7px 10px;border-radius:6px;font-size:13px;white-space:pre-line;display:none;z-index:9}
+body.drag::after{content:"엑셀 파일을 여기에 놓으세요";position:fixed;inset:12px;border:3px dashed var(--done);border-radius:12px;background:var(--surface);opacity:.94;display:grid;place-items:center;font-size:28px;font-weight:650;z-index:10}
+@media screen and (max-width:1000px){.kpis{grid-template-columns:1fr 1fr}.kpi.hero{grid-column:1/-1}.charts{grid-template-columns:1fr}}
+@media screen and (max-width:600px){main{padding:14px 12px}.hist ol{columns:1}}
+@media print{@page{size:A4 landscape;margin:8mm}:root{color-scheme:light}body{font-size:10px;-webkit-print-color-adjust:exact;print-color-adjust:exact}main{max-width:none;padding:0}body{background:#fff}header button,.filters{display:none}header,.kpis,.charts,.notice{margin-bottom:6px;gap:6px}.kpi .v{font-size:20px}.kpi.hero .v{font-size:28px}.kpi .s,.sub,.legend,th{font-size:10px}h1{font-size:18px}h2{font-size:12px}#daily svg{height:130px}.mrow{padding:1px 0}.mbar{height:10px}td.rest{font-size:11px}.st svg{width:10px;height:10px}tfoot{display:table-row-group}.charts,.kpis{break-inside:avoid}th,td{padding:2px 5px}.wrap{overflow:visible}.seg{width:80px}tr{break-inside:avoid}.card{padding:8px}}
+
+tbody tr.r:hover{background:var(--hover)}
+.cards{display:none}
+.adminbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.adminbar[hidden]{display:none}
+.badge{display:inline-block;min-width:20px;padding:0 6px;margin-left:6px;border-radius:10px;background:var(--warn);color:#0b0b0b;text-align:center;font-weight:700}
+button:disabled{opacity:.5;cursor:default}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);padding:20px;width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.dh{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px}
+.dh h2{font-size:19px}
+.f{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.f label{display:block;color:var(--ink2);font-size:13px}
+.f input,.f select{display:block;width:100%;margin-top:3px;font-size:16px;color:var(--ink);min-height:44px}
+.f .w{grid-column:1/-1}
+.acts{display:flex;gap:8px;margin-top:12px}.acts button{min-height:44px;flex:1}
+.after{padding:10px 12px;background:var(--page);border-radius:8px}
+.over{background:var(--warnbg)}
+.err{color:var(--crit);font-weight:600;margin-top:10px}.err:empty{display:none}
+.sec{border-top:1px solid var(--grid);margin-top:18px;padding-top:14px}
+.sec summary{cursor:pointer;font-weight:600;padding:4px 0}
+.hl{list-style:none;margin:8px 0 0;padding:0}.hl li{border-bottom:1px solid var(--grid);padding:8px 0}
+.hl .ln{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.hl small{color:var(--ink2);display:block}
+.del{color:var(--crit)}
+textarea{width:100%;min-height:240px;font:inherit;font-size:16px;color:inherit;background:var(--page);border:1px solid var(--axis);border-radius:8px;padding:10px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--surface);padding:11px 18px;border-radius:8px;z-index:20;display:none;max-width:90vw}
+.monly{display:none}[hidden]{display:none!important}
+@media screen and (max-width:760px){
+ main{padding:8px 8px calc(76px + env(safe-area-inset-bottom))}
+ header{gap:6px 8px;margin-bottom:4px}h1{font-size:17px;flex:1 1 60%}#print{display:none}header:has(#install:not([hidden])) h1{flex-basis:40%}
+ .monly{display:block}#menu{padding:5px 13px}
+ body:not(.menu) :is(#refresh,#login,.src),body:not(.filter) .filters,.kpis,.thead,.wrap,#notice .warn{display:none}
+ #refresh,#login{order:4;flex:1 1 40%;min-height:44px}.src{order:5;flex-basis:100%;font-size:13px}
+ #msum{display:flex;justify-content:space-between;align-items:baseline;color:var(--ink2);font-size:13px;padding:0 3px}
+ #msum b{color:var(--ink);font-size:16px}#msum .big b{font-size:24px}
+ #mtabs{display:flex;gap:6px;margin:6px 0}#mtabs button{flex:1;padding:6px 0;border-radius:18px;font-size:14px;min-height:36px}
+ #mtabs [aria-pressed=true]{background:#2370cd;border-color:#2370cd;color:#fff;font-weight:700}
+ .filters label{flex:1 1 44%;flex-direction:column;align-items:stretch;gap:2px;font-size:13px}.filters label>*{font-size:16px;width:100%;min-height:42px}
+ #jobs{padding:0;border:0;background:none}.cards{display:block}
+ .mt{font-variant-numeric:tabular-nums}.mt th{position:sticky;top:0;background:var(--page);font-size:12px;padding:4px 2px;z-index:1}
+ .mt td{height:34px;padding:0 2px;font-size:14px}.mt td:nth-child(3){font-size:12px;color:var(--ink2)}
+ .mt .bt{display:flex;align-items:center;gap:4px;max-width:88px;overflow:hidden}.mt svg,.mkey svg{width:11px;height:11px;flex:none}
+ .mt .rest{font-size:16px}.mt .neg{color:var(--crit)}.mt .open{font-weight:400}
+ .mkey{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:12px;color:var(--ink2);padding:8px 3px}.mkey svg{display:inline;margin-right:3px;vertical-align:-1px}
+ .adminbar{position:fixed;left:0;right:0;bottom:0;z-index:5;margin:0;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:var(--surface);border-top:1px solid var(--grid)}
+ .adminbar button{flex:1;min-height:46px;padding:6px}#toast{bottom:84px;width:max-content}
+}
+@media print{.adminbar,#toast,dialog{display:none!important}}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <h1>DM DISK 가공현황판</h1>
+ <div class="src" id="src">불러오는 중입니다…</div>
+ <button id="install" class="monly primary" style="padding:5px 13px" hidden>어플 설치</button>
+ <button id="menu" class="monly" aria-expanded="false">메뉴</button>
+ <button id="print">인쇄</button>
+ <button id="refresh">새로고침</button>
+ <button id="login">관리자 로그인</button>
+</header>
+<div class="adminbar" id="adminbar" hidden>
+ <button class="primary" id="new">새 의뢰 등록</button>
+ <button id="notify">단톡방에 알리기<span class="badge" id="pend">0</span></button>
+</div>
+<div id="msum" class="monly">불러오는 중입니다…</div>
+<div id="mtabs" class="monly"></div>
+<div class="filters">
+ <label>구분 <select id="f-country"></select></label>
+ <label>제품모델 <select id="f-model"></select></label>
+ <label>투과도 <select id="f-trans"></select></label>
+ <label>상태 <select id="f-status"></select></label>
+ <label>검색 <input id="f-q" type="search" placeholder="배치번호, Shade, 조건"></label>
+ <button id="reset">필터 초기화</button>
+</div>
+<div id="notice" role="status"></div>
+<section class="kpis" id="kpis"></section>
+<section class="card" id="jobs" style="margin-bottom:12px">
+ <div class="thead"><div><h2>작업별 현황 <span id="cnt"></span></h2><div class="sub" id="hint" style="margin-bottom:0"></div></div>
+ <div class="legend"><span><i style="background:var(--done)"></i>가공</span><span><i style="background:var(--broken)"></i>파손</span><span><i style="background:var(--etc)"></i>샘플·변경</span><span><i style="background:var(--rest)"></i>잔량</span></div></div>
+ <div class="wrap"><table><thead><tr id="hd"></tr></thead><tbody id="bd"></tbody><tfoot id="ft"></tfoot></table></div>
+ <div class="cards" id="cards"></div>
+ <div id="mwarn" class="monly"></div>
+</section>
+<section class="charts">
+ <div class="card"><h2>일자별 가공·파손</h2><div class="sub" id="dsub"></div><div class="legend"><span><i style="background:var(--done)"></i>가공</span><span><i style="background:var(--broken)"></i>파손</span></div><div id="daily"></div></div>
+ <div class="card"><h2>제품모델별 잔량</h2><div class="sub">아직 가공하지 않은 수량</div><div id="models"></div></div>
+</section>
+</main>
+<dialog id="dlg"></dialog>
+<div id="tip"></div><div id="toast" role="status"></div>
+<script>
+"use strict";
+const LONG_DAYS=14;               // 잔량이 있고 의뢰 후 이 일수 이상이면 장기로 표시
+const KIND={'의뢰':'req','가공':'done','파손':'broken','안산':'sample','12T':'change'};
+const LABEL={'의뢰':'의뢰','가공':'가공','파손':'파손','안산':'샘플','12T':'변경'};
+const INFO=[['batch','배치번호'],['model','제품모델'],['trans','투과도'],['shade','Shade'],['country','구분'],['cond','조건']];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const sum=(a,k)=>a.reduce((t,x)=>t+x[k],0);
+const pct=(a,b)=>b?(a/b*100).toFixed(1)+'%':'–';
+const md=d=>d?`${+d.slice(5,7)}/${+d.slice(8)}`:'–';
+const day=d=>Date.parse(d+'T00:00:00Z')/864e5;
+const iso=n=>new Date(n*864e5).toISOString().slice(0,10);
+const store={get(k){try{return localStorage.getItem('dmdisk-'+k)||''}catch{return ''}},set(k,v){try{v?localStorage.setItem('dmdisk-'+k,v):localStorage.removeItem('dmdisk-'+k)}catch{}}};
+
+/* ---------- 서버 통신 ---------- */
+const auth={token:store.get('token'),view:store.get('view')};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2);
+const API='https://script.google.com/macros/s/AKfycbzTsLN3FO_fNNxPRsflXtZg39wBmKdTkLOYHHXkbVVR1MNWGIfJr2VUplmNljcpHHZrpQ/exec';
+async function call(action,p,again){
+  const stop=new AbortController(),tm=setTimeout(()=>stop.abort(),60000);let r;
+  try{r=JSON.parse(await (await fetch(API,{method:'POST',credentials:'omit',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,auth,p:p||{}}),signal:stop.signal})).text())}
+  catch{if(!again&&!stop.signal.aborted){await new Promise(w=>setTimeout(w,1000));return call(action,p,true)} // 잠깐 끊긴 경우 한 번 더. 저장은 reqId로 중복 방지
+    throw Error('연결하지 못했습니다. 인터넷 상태를 확인하고 다시 시도해 주세요.')}
+  finally{clearTimeout(tm)}
+  if(!r.ok){const e=Error(r.error);e.code=r.code;throw e}
+  if(action==='notice'&&r.data.text)r.data.text=r.data.text.replace(/https:\/\/script\.google\.com\/\S+/g,location.href.split(/[?#]/)[0]); // 알림 링크는 어플 주소로
+  return r.data;
+}
+function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',3500)}
+
+let D=null,jobs=[],asof='',sortKey='no',sortDir=1,busy=false,left=false;
+async function refresh(quiet){
+  if(busy)return;busy=true;$('refresh').disabled=true;
+  try{apply(await call('get'))}
+  catch(e){
+    if(e.code==='LOGIN'){auth.token='';store.set('token','');busy=false;toast(e.message);return refresh(quiet)}
+    if(e.code==='VIEW'){auth.view='';store.set('view','');$('src').textContent='열람코드가 필요합니다.';askCode('view',e.message)}
+    else if(!quiet||!D)$('notice').innerHTML=`<div class="notice"><b>현황을 불러오지 못했습니다</b><div>${esc(e.message)}</div></div>`;
+  }finally{busy=false;$('refresh').disabled=false}
+}
+function apply(d){D=d;if(d.token&&auth.token){auth.token=d.token;store.set('token',d.token)}build();
+  const u=k=>[...new Set(jobs.map(j=>j[k]))].filter(Boolean).sort();
+  fill('f-country',u('country'));fill('f-model',u('model'));fill('f-trans',u('trans'));fill('f-status',Object.keys(STAT),STAT);
+  $('login').textContent=D.admin?`${D.admin} 로그아웃`:'관리자 로그인';$('adminbar').hidden=!D.admin;
+  $('pend').textContent=D.pending;$('notify').disabled=!D.pending;
+  $('hint').textContent=D.admin?'작업을 누르면 수량 입력과 수정 창이 열립니다.':'작업을 누르면 처리 이력이 열립니다.';
+  $('src').textContent=D.last?`최근 수정 ${D.last[0].slice(0,16).replace(/-/g,'.')} · ${D.last[1]}`:`${D.today.replace(/-/g,'.')} 기준`;
+  render()}
+
+/* ---------- 집계 ---------- */
+const STAT={check:'수량 확인',work:'진행 중',wait:'대기',fin:'완료'},ORDER={check:0,work:1,wait:2,fin:3};
+function build(){
+  const m=new Map();asof=D.today;
+  for(const [n,raw,trans,model,shade,batch,qs,kind,country,cond,id,by,at] of D.rows){
+    const no=+n,q=+qs||0,d=/^\d{4}-\d{2}-\d{2}$/.test(raw)?raw:null;
+    if(!m.has(no))m.set(no,{no,trans,model,shade,batch,country,cond,req:0,done:0,broken:0,sample:0,change:0,unknown:0,reqDate:null,last:null,log:[]});
+    const j=m.get(no),k=KIND[kind]||'unknown';j[k]+=q;j.log.push({d,q,kind,k,raw,id,by,at,was:[raw,qs,kind].join('|')});
+    if(d){if(k==='req'){if(!j.reqDate||d<j.reqDate)j.reqDate=d}else if(!j.last||d>j.last)j.last=d}
+  }
+  jobs=[...m.values()];
+  for(const j of jobs){j.rest=j.req-j.done-j.broken-j.sample-j.change;
+    j.status=j.rest<0||j.unknown||!j.req?'check':j.rest===0?'fin':j.rest===j.req?'wait':'work';
+    j.age=j.rest>0&&j.reqDate?Math.max(0,day(asof)-day(j.reqDate)):null;
+    j.log.sort((a,b)=>(a.k!=='req')-(b.k!=='req')||(a.d||'').localeCompare(b.d||''))}
+}
+function fill(id,vals,names){const cur=$(id).value;$(id).innerHTML='<option value="">전체</option>'+vals.map(v=>`<option value="${esc(v)}">${esc(names?names[v]:v)}</option>`).join('');if(vals.includes(cur))$(id).value=cur}
+
+const ICON={check:'<path d="M7 1 13.5 13H.5Z" fill="var(--crit)"/><path d="M7 5v4M7 10.5v1" stroke="#fff" stroke-width="1.5"/>',
+ work:'<circle cx="7" cy="7" r="5.5" fill="none" stroke="var(--done)" stroke-width="2"/><path d="M7 1.5a5.5 5.5 0 0 1 0 11Z" fill="var(--done)"/>',
+ wait:'<circle cx="7" cy="7" r="5.5" fill="none" stroke="var(--ink2)" stroke-width="2"/>',
+ fin:'<circle cx="7" cy="7" r="6.5" fill="var(--good)"/><path d="m4 7 2.2 2.2L10 5.2" fill="none" stroke="#fff" stroke-width="1.7"/>'};
+
+const COLS=[['no','순번'],['status','상태'],['batch','배치번호'],['model','제품모델'],['trans','투과도'],['shade','Shade'],['country','구분'],['cond','조건'],['reqDate','의뢰일'],['age','경과','n'],['req','의뢰','n'],['done','가공','n'],['broken','파손','n'],['sample','샘플','n'],['change','변경','n'],['rest','잔량','n'],[null,'진행'],['last','최근 처리']];
+function render(){
+  if(!D)return;
+  const c=$('f-country').value,m=$('f-model').value,t=$('f-trans').value,s=$('f-status').value,q=$('f-q').value.trim().toLowerCase();
+  const L=jobs.filter(j=>(!c||j.country===c)&&(!m||j.model===m)&&(!t||j.trans===t)&&(!s||j.status===s)&&(!q||[j.batch,j.shade,j.cond,j.model].join(' ').toLowerCase().includes(q)));
+  const T={};['req','done','broken','sample','change','rest'].forEach(k=>T[k]=sum(L,k));
+  const n=k=>L.filter(j=>j.status===k).length;
+  const K=(l,v,s,h='')=>`<div class="card kpi ${h}"><div class="l">${l}</div><div class="v">${v.toLocaleString()}</div><div class="s">${s}</div></div>`;
+  $('kpis').innerHTML=K('잔량',T.rest,`대기 ${n('wait')}건 · 진행 중 ${n('work')}건 · 완료 ${n('fin')}건${n('check')?` · 수량 확인 ${n('check')}건`:''}`,'hero')+K('의뢰',T.req,`작업 ${L.length}건`)+K('가공',T.done,`의뢰 대비 ${pct(T.done,T.req)}`)+K('파손',T.broken,`파손율 ${pct(T.broken,T.done+T.broken)} (가공+파손 기준)`)+K('샘플·변경',T.sample+T.change,`샘플 ${T.sample} · 변경 ${T.change}`);
+  const bad=[];
+  for(const j of L){const h=`순번 ${j.no} ${esc(j.batch)}`;
+    if(!j.req)bad.push(`${h}: 의뢰 기록이 없습니다.`);
+    else if(j.rest<0)bad.push(`${h}: 의뢰 ${j.req}개보다 ${-j.rest}개 많은 ${j.req-j.rest}개가 처리된 것으로 기록되어 있습니다.`);
+    if(j.unknown)bad.push(`${h}: 알 수 없는 제작 구분이 있어 집계에서 뺐습니다.`)}
+  $('mwarn').innerHTML=$('notice').innerHTML=bad.length?`<div class="notice warn"><b>수량을 확인해 주세요</b><ul>${bad.map(b=>`<li>${b}</li>`).join('')}</ul></div>`:'';
+  table(L,T);daily(L);models(L);
+}
+function daily(L){
+  const by={};let first=null,prev=0;
+  for(const j of L)for(const x of j.log)if(x.k==='done'||x.k==='broken'){if(!x.d){prev+=x.q;continue}(by[x.d]??={done:0,broken:0})[x.k]+=x.q;if(!first||x.d<first)first=x.d}
+  $('dsub').textContent='최근 30일'+(prev?` · 날짜 없이 '이전 수량'으로 기록된 ${prev}개 제외`:'');
+  const end=day(asof),start=first?Math.max(day(first),end-29):end+1;
+  const days=[];for(let i=start;i<=end;i++)days.push(iso(i));
+  if(!days.some(d=>by[d])){$('daily').innerHTML='<div class="empty">표시할 가공 기록이 없습니다.</div>';return}
+  const W=Math.max(320,$('daily').clientWidth),H=220,l=34,b=24,top=20,max=Math.max(...days.map(d=>by[d]?by[d].done+by[d].broken:0));
+  const step=[1,2,5,10,20,50,100,200,500,1000].find(x=>max/x<=4)||5000,ym=Math.ceil(max/step)*step,y=v=>top+(H-b-top)*(1-v/ym),bw=(W-l)/days.length,w=Math.min(24,bw*.65);
+  let o='';for(let v=0;v<=ym;v+=step)o+=`<line x1="${l}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="var(${v?'--grid':'--axis'})"/><text x="${l-8}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
+  const cap=(x,y0,y1,f)=>{const r=Math.min(4,y0-y1,w/2);return `<path fill="${f}" d="M${x} ${y0}V${y1+r}q0 ${-r} ${r} ${-r}h${w-2*r}q${r} 0 ${r} ${r}V${y0}Z"/>`};
+  const every=Math.ceil(44/bw);
+  days.forEach((d,i)=>{const x=l+bw*i+(bw-w)/2,g=by[d],mid=x+w/2;
+    if((days.length-1-i)%every===0)o+=`<text x="${mid}" y="${H-6}" text-anchor="middle">${md(d)}</text>`;
+    if(!g)return;const t=g.done+g.broken;
+    if(g.done)o+=g.broken?`<rect x="${x}" width="${w}" y="${y(g.done)}" height="${y(0)-y(g.done)}" fill="var(--done)"/>`:cap(x,y(0),y(g.done),'var(--done)');
+    if(g.broken)o+=cap(x,y(g.done)-(g.done?2:0),y(t)-(g.done?2:0),'var(--broken)');
+    o+=`<text class="val" x="${mid}" y="${y(t)-7}" text-anchor="middle">${t}</text><rect class="hit" x="${l+bw*i}" y="${top}" width="${bw}" height="${H-b-top}" data-tip="${d.replace(/-/g,'.')}\n가공 ${g.done}\n파손 ${g.broken}"/>`});
+  $('daily').innerHTML=`<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="일자별 가공 및 파손 수량">${o}</svg>`;
+}
+function models(L){
+  const g={};for(const j of L){const x=g[j.model]??={rest:0,req:0,done:0,broken:0,n:0};x.rest+=j.rest;x.req+=j.req;x.done+=j.done;x.broken+=j.broken;if(j.rest>0)x.n++}
+  const a=Object.entries(g).sort((p,q)=>q[1].rest-p[1].rest),mx=Math.max(1,...a.map(x=>x[1].rest));
+  $('models').innerHTML=a.map(([k,x])=>`<div class="mrow" data-tip="${esc(k)}\n잔량 ${x.rest} (남은 작업 ${x.n}건)\n의뢰 ${x.req} · 가공 ${x.done} · 파손 ${x.broken}"><span>${esc(k)}</span><div><div class="mbar" style="width:${Math.max(0,x.rest)/mx*100}%"></div></div><b>${x.rest}</b></div>`).join('')||'<div class="empty">해당하는 작업이 없습니다.</div>';
+}
+
+const stat=j=>`<span class="st"><svg viewBox="0 0 14 14" aria-hidden="true">${ICON[j.status]}</svg>${STAT[j.status]}</span>`;
+const seg=j=>{const base=Math.max(j.req,j.req-j.rest)||1,g=(v,c)=>v>0?`<i style="flex:${v/base} 0 0;background:var(--${c})"></i>`:'';
+  return `<div class="seg" data-tip="의뢰 ${j.req}\n가공 ${j.done}\n파손 ${j.broken}\n샘플·변경 ${j.sample+j.change}\n잔량 ${j.rest}">${g(j.done,'done')+g(j.broken,'broken')+g(j.sample+j.change,'etc')+g(j.rest,'rest')}</div>`};
+const age=j=>j.age==null?'':`<span class="${j.age>=LONG_DAYS?'long':''}">${j.age}일</span>`;
+function table(L,T){
+  $('cnt').textContent=`${L.length}건`;
+  $('hd').innerHTML=COLS.map(([k,l,c])=>`<th class="${c||''}" ${k&&k===sortKey?`aria-sort="${sortDir>0?'ascending':'descending'}"`:''}>${k?`<span role="button" tabindex="0" data-k="${k}">${l}${k===sortKey?(sortDir>0?' ▲':' ▼'):''}</span>`:l}</th>`).join('');
+  const val=(j,k)=>k==='status'?ORDER[j.status]:j[k];
+  L.sort((a,b)=>{if(!sortKey)return ORDER[a.status]-ORDER[b.status]||(b.age??0)-(a.age??0)||a.no-b.no;
+    const p=val(a,sortKey),q=val(b,sortKey);if(p==null||q==null)return (p==null)-(q==null)||a.no-b.no;
+    return (typeof p==='number'?p-q:String(p).localeCompare(String(q),'ko'))*sortDir||a.no-b.no});
+  const num=v=>`<td class="n ${v?'':'zero'}">${v}</td>`,none='<div class="empty">조건에 맞는 작업이 없습니다.</div>';
+  $('bd').innerHTML=L.map(j=>`<tr class="r ${j.status==='fin'?'fin':''}" data-no="${j.no}"><td><button class="open" aria-label="순번 ${j.no} 열기">${j.no}</button></td><td>${stat(j)}</td><td><b>${esc(j.batch)}</b></td><td>${esc(j.model)}</td><td>${esc(j.trans)}</td><td>${esc(j.shade)}</td><td>${esc(j.country)}</td><td>${esc(j.cond)}</td><td>${md(j.reqDate)}</td><td class="n">${age(j)}</td>${num(j.req)+num(j.done)+num(j.broken)+num(j.sample)+num(j.change)}<td class="n rest ${j.rest?'':'zero'}">${j.rest}</td><td>${seg(j)}</td><td>${j.last?md(j.last):j.rest<j.req?'이전':'–'}</td></tr>`).join('')||`<tr><td colspan="${COLS.length}">${none}</td></tr>`;
+  const M=left?L.filter(j=>j.status!=='fin'):L,ic=k=>`<svg viewBox="0 0 14 14" aria-hidden="true">${ICON[k]}</svg>`,on=['f-country','f-model','f-trans','f-status','f-q'].some(i=>$(i).value);
+  $('msum').innerHTML=`<span class="big">잔량 <b>${T.rest}</b></span><span>의뢰 <b>${T.req}</b></span><span>가공 <b>${T.done}</b></span><span>파손 <b>${T.broken}</b></span>`;
+  $('mtabs').innerHTML=`<button data-t="all" aria-pressed="${!left}">전체 ${L.length}</button><button data-t="left" aria-pressed="${left}">남은 작업 ${L.filter(j=>j.status!=='fin').length}</button><button data-t="filter" aria-expanded="${document.body.classList.contains('filter')}">${on?'필터 적용 중':'검색·필터'}</button>`;
+  $('cards').innerHTML=M.length?`<table class="mt"><thead><tr><th class="n">번호</th><th>배치</th><th>제품</th><th class="n">의뢰</th><th class="n">가공</th><th class="n">파손</th><th class="n">잔량</th></tr></thead><tbody>${M.map(j=>`<tr class="${j.status==='fin'?'fin':''}" data-no="${j.no}"><td class="n"><button class="open" aria-label="순번 ${j.no} ${STAT[j.status]} 열기">${j.no}</button></td><td><span class="bt">${ic(j.status)}${esc(j.batch.replace(/(.)\s*\(.*/,'$1'))}</span></td><td>${esc([j.model,j.trans,j.shade].filter((v,i,a)=>v&&v!==j.batch&&a.indexOf(v)===i).join(' '))}</td>${num(j.req)+num(j.done)+num(j.broken)}<td class="n rest ${j.rest<0?'neg':j.rest?'':'zero'}">${j.rest}</td></tr>`).join('')}</tbody></table><div class="mkey">${['fin','work','wait','check'].map(k=>`<span>${ic(k)}${STAT[k]}</span>`).join('')}<span>샘플·변경 수량은 작업을 누르면 보입니다.</span></div>`:none;
+  $('ft').innerHTML=L.length?`<tr><td colspan="10">합계</td>${['req','done','broken','sample','change','rest'].map(k=>`<td class="n">${T[k]}</td>`).join('')}<td colspan="2"></td></tr>`:'';
+}
+
+/* ---------- 입력 창 ---------- */
+const dlg=$('dlg');
+const head=(t,s='')=>`<div class="dh"><div><h2>${t}</h2><div class="sub" style="margin:2px 0 0">${s}</div></div><button type="button" data-close>닫기</button></div>`;
+function open(html){dlg.innerHTML=html;if(!dlg.open)dlg.showModal();dlg.scrollTop=0}
+dlg.addEventListener('click',e=>{if(e.target.closest('[data-close]'))dlg.close()});
+/** 저장 중에는 버튼을 잠그고, 실패하면 입력값을 그대로 둔다. 같은 내용을 다시 눌러도 reqId가 같아 중복 기록되지 않는다. */
+async function send(form,action,p,done){
+  const key=JSON.stringify([action,p]);if(form._k!==key){form._k=key;form._id=uid()}
+  const bt=[...dlg.querySelectorAll('button')],er=form.querySelector('.err');er.textContent='';bt.forEach(b=>b.disabled=true);
+  try{const d=await call(action,{...p,reqId:form._id});apply(d);form._k=null;done()}
+  catch(e){er.textContent=e.message;if(e.code==='LOGIN'){auth.token='';store.set('token','');askCode('login',e.message)}}
+  finally{bt.forEach(b=>b.disabled=false)}
+}
+const val=f=>Object.fromEntries(new FormData(f));
+function askCode(type,msg=''){
+  const ad=type==='login';
+  open(`${ad?head('관리자 로그인','이 기기에서는 다음부터 코드를 묻지 않습니다.'):head('열람코드 입력','담당자에게 받은 코드를 입력해 주세요.')}<form><div class="f"><label class="w">${ad?'관리자 코드':'열람코드'}<input name="code" type="password" autocomplete="off" autocapitalize="none" required></label></div><div class="err" role="alert">${esc(msg)}</div><div class="acts"><button class="primary">확인</button></div></form>`);
+  const f=dlg.querySelector('form');f.code.focus();
+  f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector('.primary'),er=f.querySelector('.err');b.disabled=true;er.textContent='';
+    try{if(ad){const r=await call('login',{code:f.code.value});auth.token=r.token;store.set('token',r.token)}
+      else{const d=f.code.value;auth.view=d;await call('get');store.set('view',d)}
+      dlg.close();busy=false;await refresh();if(ad)toast('로그인했습니다.')}
+    catch(x){if(!ad)auth.view='';er.textContent=x.message}finally{b.disabled=false}}
+}
+const infoFields=(j={})=>INFO.map(([k,l])=>`<label>${l}<input name="${k}" list="l-${k}" maxlength="40" value="${esc(j[k]||'')}" ${k==='cond'?'':'required'} autocomplete="off"></label>`).join('')+INFO.filter(([k])=>k!=='batch').map(([k])=>`<datalist id="l-${k}">${[...new Set(jobs.map(x=>x[k]))].filter(Boolean).sort().map(v=>`<option value="${esc(v)}">`).join('')}</datalist>`).join('');
+function newOrder(){
+  open(head('새 의뢰 등록','순번은 자동으로 매겨집니다.')+`<form><div class="f"><label>의뢰일<input type="date" name="date" value="${D.today}" max="${D.today}" required></label><label>의뢰 수량<input name="qty" type="number" inputmode="numeric" min="1" max="9999" required></label>${infoFields()}</div><div class="err" role="alert"></div><div class="acts"><button class="primary">등록</button></div></form>`);
+  const f=dlg.querySelector('form');f.onsubmit=e=>{e.preventDefault();send(f,'order',val(f),()=>{dlg.close();toast('등록했습니다. 단톡방 알림은 아직 보내지 않았습니다.')})};
+}
+function showJob(no,msg){
+  const j=jobs.find(x=>x.no===no);if(!j){dlg.close();return}
+  const ad=!!D.admin,sub=esc([j.model,j.trans,j.shade,j.country,j.cond].filter((v,i,a)=>v&&a.indexOf(v)===i).join(' · '));
+  open(head(`${j.no}. ${esc(j.batch)}`,sub)+`<div class="after">${stat(j)} · 의뢰 ${j.req} · 가공 ${j.done} · 파손 ${j.broken} · 샘플 ${j.sample} · 변경 ${j.change} · <b>잔량 ${j.rest}</b></div>`+
+  (ad?`<form id="fe"><div class="f"><label class="w">일자<input type="date" name="date" value="${D.today}" max="${D.today}" required></label>${['가공','파손','안산','12T'].map(k=>`<label>${LABEL[k]}<input name="${k}" type="number" inputmode="numeric" min="0" max="9999" placeholder="0"></label>`).join('')}<label class="w">추가 의뢰<input name="의뢰" type="number" inputmode="numeric" min="0" max="9999" placeholder="0"></label></div><div class="after" id="aft"></div><div class="err" role="alert"></div><div class="acts"><button class="primary">수량 저장</button></div></form>`:'')+
+  `<div class="sec"><b>처리 이력</b><ul class="hl">${j.log.map(x=>`<li data-id="${esc(x.id)}"><div class="ln"><span>${x.d?x.d.replace(/-/g,'.'):esc(x.raw||'날짜 없음')} · <b>${esc(LABEL[x.kind]||x.kind)} ${x.q}개</b>${ad?`<small>입력 ${esc(x.by)} ${esc((x.at||'').slice(0,16))}</small>`:''}</span>${ad?'<button type="button" data-edit>수정</button>':''}</div></li>`).join('')}</ul></div>`+
+  (ad?`<details class="sec"><summary>작업 정보 수정</summary><form id="fi"><div class="f">${infoFields(j)}</div><div class="err" role="alert"></div><div class="acts"><button>정보 저장</button></div></form></details>`:''));
+  if(msg)toast(msg);if(!ad)return;
+  const f=$('fe'),aft=$('aft');let okOver=false;
+  const calc=()=>{const v=val(f),n=k=>+v[k]||0,r=j.rest+n('의뢰')-n('가공')-n('파손')-n('안산')-n('12T');okOver=false;aft.className='after'+(r<0?' over':'');aft.innerHTML=r<0?`저장하면 의뢰 수량보다 <b>${-r}개 초과</b>합니다. 수량을 확인해 주세요.`:`저장 후 잔량 <b>${r}</b>`;f.querySelector('.primary').textContent='수량 저장';return r};
+  f.oninput=calc;calc();
+  f.onsubmit=e=>{e.preventDefault();const v=val(f),date=v.date;delete v.date;const items=Object.fromEntries(Object.entries(v).filter(([,q])=>+q));
+    if(Object.keys(items).some(k=>k!=='의뢰')&&!okOver&&calc()<0){okOver=true;f.querySelector('.primary').textContent='초과 수량 그대로 저장';return}
+    send(f,'entry',{no,date,items},()=>showJob(no,'저장했습니다. 단톡방 알림은 아직 보내지 않았습니다.'))};
+  $('fi').onsubmit=e=>{e.preventDefault();send($('fi'),'info',{no,...val($('fi'))},()=>showJob(no,'작업 정보를 수정했습니다.'))};
+  dlg.querySelector('.hl').onclick=e=>{const b=e.target.closest('[data-edit]');if(!b)return;const li=b.closest('li'),x=j.log.find(y=>y.id===li.dataset.id);
+    li.innerHTML=`<form><div class="f"><label>일자<input type="date" name="date" value="${x.d||''}" max="${D.today}" ${x.d?'required':''}></label><label>수량<input name="qty" type="number" inputmode="numeric" min="1" max="9999" value="${x.q}" required></label><label class="w">구분<select name="kind">${Object.keys(LABEL).map(k=>`<option value="${k}" ${k===x.kind?'selected':''}>${LABEL[k]}</option>`).join('')}</select></label></div><div class="err" role="alert"></div><div class="acts"><button type="button" class="del">삭제</button><button type="button" class="cancel">취소</button><button class="primary">수정 저장</button></div></form>`;
+    const g=li.querySelector('form'),del=g.querySelector('.del');
+    g.querySelector('.cancel').onclick=()=>showJob(no);
+    del.onclick=()=>{if(!del.dataset.ok){del.dataset.ok=1;del.textContent='정말 삭제';return}send(g,'remove',{id:x.id,was:x.was},()=>{showJob(no);toast('삭제했습니다. 내용은 변경이력에 남아 있습니다.')})};
+    g.onsubmit=ev=>{ev.preventDefault();send(g,'edit',{id:x.id,was:x.was,...val(g)},()=>showJob(no,'수정했습니다. 단톡방 알림은 아직 보내지 않았습니다.'))}};
+}
+async function notice(){
+  $('notify').disabled=true;let r;
+  try{r=await call('notice')}catch(e){toast(e.message);return}finally{$('notify').disabled=!D.pending}
+  if(!r.ids.length){toast('새로 알릴 변경 내용이 없습니다.');return refresh()}
+  const can=!!navigator.share;
+  open(head('단톡방에 알리기',`아직 알리지 않은 변경 ${r.ids.length}건입니다. 문구는 고칠 수 있습니다.`)+`<form><textarea aria-label="알림 문구">${esc(r.text)}</textarea><div class="acts">${can?'<button type="button" class="primary" id="ns">카카오톡으로 보내기</button>':''}<button type="button" id="nc" class="${can?'':'primary'}">문구 복사</button></div><div class="sub" id="nh" style="margin:8px 0 0">${can?'공유창에서 카카오톡을 고른 뒤 단톡방을 선택하세요.':'문구를 복사해 카카오톡 단톡방에 붙여 넣으세요.'}</div><div class="sec">단톡방에 올린 뒤 눌러 주세요.<div class="err" role="alert"></div><div class="acts"><button>보냈습니다</button></div></div></form>`);
+  const f=dlg.querySelector('form'),ta=f.querySelector('textarea');
+  const copy=async()=>{let ok=false;try{await navigator.clipboard.writeText(ta.value);ok=true}catch{ta.select();try{ok=document.execCommand('copy')}catch{}}$('nh').textContent=ok?'복사했습니다. 카카오톡 단톡방에 붙여 넣으세요.':'복사하지 못했습니다. 문구를 길게 눌러 직접 복사해 주세요.'};
+  $('nc').onclick=copy;
+  if(can)$('ns').onclick=async()=>{try{await navigator.share({text:ta.value})}catch(e){if(e.name!=='AbortError')await copy()}};
+  f.onsubmit=e=>{e.preventDefault();send(f,'notified',{ids:r.ids},()=>{dlg.close();toast('알림 완료로 표시했습니다.')})};
+}
+
+/* ---------- 조작 ---------- */
+$('refresh').onclick=()=>refresh();$('print').onclick=()=>print();$('new').onclick=newOrder;$('notify').onclick=notice;
+$('login').onclick=()=>{if(D&&D.admin){auth.token='';store.set('token','');refresh()}else askCode('login')};
+['f-country','f-model','f-trans','f-status'].forEach(i=>$(i).onchange=render);$('f-q').oninput=render;
+$('menu').onclick=()=>$('menu').setAttribute('aria-expanded',document.body.classList.toggle('menu'));
+$('mtabs').onclick=e=>{const t=e.target.dataset.t;if(!t)return;if(t==='filter')document.body.classList.toggle('filter');else left=t==='left';render()};
+$('reset').onclick=()=>{['f-country','f-model','f-trans','f-status','f-q'].forEach(i=>$(i).value='');sortKey='no';sortDir=1;render()};
+$('hd').onclick=e=>{const k=e.target.dataset.k;if(!k)return;if(sortKey===k)sortDir=-sortDir;else{sortKey=k;sortDir=1}render();document.querySelector(`[data-k="${k}"]`).focus()};
+$('hd').onkeydown=e=>{if((e.key==='Enter'||e.key===' ')&&e.target.dataset.k){e.preventDefault();e.target.click()}};
+$('bd').onclick=$('cards').onclick=e=>{const r=e.target.closest('[data-no]');if(r)showJob(+r.dataset.no)};
+addEventListener('mousemove',e=>{const t=e.target.closest?.('[data-tip]'),p=$('tip');if(!t){p.style.display='none';return}
+  p.textContent=t.dataset.tip;p.style.display='block';p.style.left=Math.min(e.clientX+14,innerWidth-p.offsetWidth-8)+'px';p.style.top=Math.min(e.clientY+14,innerHeight-p.offsetHeight-8)+'px'});
+let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(render,150)});
+const auto=()=>{if(!document.hidden&&!dlg.open&&D)refresh(true)};
+setInterval(auto,120000);document.addEventListener('visibilitychange',auto);
+refresh();
+
+/* ---------- 어플 설치 ---------- */
+let ask=null;const inApp=matchMedia('(display-mode: standalone)').matches||navigator.standalone,ua=navigator.userAgent;
+$('install').hidden=!!inApp;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e});
+addEventListener('appinstalled',()=>{$('install').hidden=true});
+$('install').onclick=async()=>{
+  if(ask){const a=ask;ask=null;a.prompt();return}
+  const how=/KAKAOTALK/i.test(ua)?['카카오톡 화면에서는 설치할 수 없습니다.','메뉴에서 <b>다른 브라우저로 열기</b>를 누른 뒤, 열린 화면에서 다시 <b>어플 설치</b>를 눌러 주세요.']
+    :/iPhone|iPad/.test(ua)?['아이폰은 직접 추가해야 합니다.','<b>Safari</b>로 연 뒤 <b>공유 버튼</b> → <b>홈 화면에 추가</b> → <b>추가</b>를 눌러 주세요.']
+    :['브라우저 메뉴에서 설치할 수 있습니다.','<b>Chrome</b>으로 연 뒤 오른쪽 위 <b>⋮</b> → <b>홈 화면에 추가</b> → <b>설치</b>를 눌러 주세요. 이미 설치했다면 홈 화면의 아이콘으로 열면 됩니다.'];
+  open(head('어플 설치',how[0])+`<p>${how[1]}</p>`);
+};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
