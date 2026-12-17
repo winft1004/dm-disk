@@ -439,7 +439,7 @@ async function send(form,action,p,done){
 const val=f=>Object.fromEntries(new FormData(f));
 function askCode(type,msg=''){
   const ad=type==='login';
-  open(`${ad?head('관리자 로그인','이 기기에서는 다음부터 코드를 묻지 않습니다.'):head('현황판 열기','처음 한 번만 입력합니다. 이름과 접속 시각이 기록됩니다.<br>품질팀은 품질코드를 넣어 주세요.')}<form><div class="f">${ad?'':`<label class="w">이름<input name="who" minlength="2" maxlength="20" autocomplete="name" value="${esc(auth.name)}" required></label>`}<label class="w">${ad?'관리자 코드':'코드'}<input name="code" type="password" autocomplete="off" autocapitalize="none" value="${ad?'':esc(auth.view)}" required></label></div><div class="err" role="alert">${esc(msg)}</div><div class="acts"><button class="primary">확인</button></div></form>`);
+  open(`${ad?head('관리자 로그인','이 기기에서는 다음부터 코드를 묻지 않습니다.'):head('현황판 열기','처음 한 번만 입력합니다. 이름과 접속 시각이 기록됩니다.<br>생산팀은 열람코드, 품질팀은 품질코드를 넣어 주세요.')}<form><div class="f">${ad?'':`<label class="w">이름<input name="who" minlength="2" maxlength="20" autocomplete="name" value="${esc(auth.name)}" required></label>`}<label class="w">${ad?'관리자 코드':'코드'}<input name="code" type="password" autocomplete="off" autocapitalize="none" value="${ad?'':esc(auth.view)}" required></label></div><div class="err" role="alert">${esc(msg)}</div><div class="acts"><button class="primary">확인</button></div></form>`);
   const f=dlg.querySelector('form');(ad||auth.name?f.code:f.who).focus();
   f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector('.primary'),er=f.querySelector('.err');b.disabled=true;er.textContent='';
     try{if(ad){const r=await call('login',{code:f.code.value});auth.token=r.token;store.set('token',r.token)}
