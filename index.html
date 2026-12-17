@@ -110,7 +110,13 @@ body.qcv .filters label:has(#f-status){display:none}
 .qkey{font-size:12px;color:var(--ink2);padding:8px 0 0}
 .qj{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--grid)}
 .bad{color:var(--crit);font-weight:700}
+#qmode{display:flex;gap:6px;margin-bottom:10px}#qmode button{border-radius:18px;padding:5px 18px}
+#qmode [aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--surface);font-weight:700}
+body:not(.qana) #qana,body.qana #qlotw{display:none}
+#qana h3{font-size:15px;margin:18px 0 6px}#qana h3:first-child{margin-top:4px}
+.qbar{height:10px;background:var(--broken);border-radius:0 4px 4px 0;min-width:2px}td.barc{width:40%}
 @media screen and (max-width:760px){
+ #qmode{margin:2px 0 6px}#qmode button{flex:1;padding:6px 0}#qana{padding:0 3px}td.barc{width:30%}
  #views{margin:2px 0 4px}#views button{flex:1;padding:7px 0;font-size:15px}
  #qcsec{padding:0;border:0;background:none}#qcsec .wrap{display:block;overflow:visible}#qsum{gap:2px 12px;font-size:13px;padding:0 3px;margin:0 0 4px}#qsum b{font-size:16px}
  .qt .pc{display:none}.qt{font-variant-numeric:tabular-nums}.qt th{position:sticky;top:0;background:var(--page);font-size:12px;padding:4px 3px;z-index:1}.qt td{height:36px;padding:0 3px;font-size:14px}.qt .open{font-weight:600}.qkey{padding:8px 3px}
@@ -173,9 +179,11 @@ body.qcv .filters label:has(#f-status){display:none}
  <div id="mwarn" class="monly"></div>
 </section>
 <section class="card" id="qcsec" style="margin-bottom:12px">
- <div class="thead"><div><h2>로트별 검사 결과 <span id="qcnt"></span></h2><div class="sub" id="qhint" style="margin-bottom:0"></div></div></div>
+ <div id="qmode"><button data-q="lot" aria-pressed="true">로트별</button><button data-q="ana" aria-pressed="false">불량 분석</button></div>
+ <div class="thead"><div><h2><span id="qtitle">로트별 검사 결과</span> <span id="qcnt"></span></h2><div class="sub" id="qhint" style="margin-bottom:0"></div></div></div>
  <div id="qsum"></div>
- <div class="wrap"><table class="qt"><thead><tr id="qhd"></tr></thead><tbody id="qbd"></tbody><tfoot id="qft"></tfoot></table></div>
+ <div id="qana"></div>
+ <div class="wrap" id="qlotw"><table class="qt"><thead><tr id="qhd"></tr></thead><tbody id="qbd"></tbody><tfoot id="qft"></tfoot></table></div>
  <div class="qkey">불량 = 치수 + 치핑 + 파손 (외주 파손 포함) · 합격률 = 합격 ÷ (검사 + 외주 파손) · 대기 = 가공 − 검사</div>
 </section>
 <section class="charts">
@@ -216,7 +224,7 @@ async function call(action,p,again){
 }
 function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',3500)}
 
-let D=null,jobs=[],asof='',sortKey='no',sortDir=1,busy=false,left=false,view='work',viewSet=false,qtab='all';
+let D=null,jobs=[],asof='',sortKey='no',sortDir=1,busy=false,left=false,view='work',viewSet=false,qtab='all',qmode='lot',qper='all';
 async function refresh(quiet){
   if(busy)return;busy=true;$('refresh').disabled=true;
   try{apply(await call('get'))}
@@ -300,6 +308,9 @@ function lots(L){
 }
 const rate=v=>v==null?'–':(v*100).toFixed(1)+'%';
 function qtable(L){
+  document.body.classList.toggle('qana',qmode==='ana');$('qmode').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.q===qmode));
+  $('qtitle').textContent=qmode==='ana'?'불량 분석':'로트별 검사 결과';
+  if(qmode==='ana')return qana(L);
   const X=lots(L),Y=qtab==='wait'?X.filter(x=>x.wait>0):qtab==='bad'?X.filter(x=>x.bad>0):X,on=['f-country','f-model','f-trans','f-q'].some(i=>$(i).value);
   $('mtabs').innerHTML=`<button data-t="qall" aria-pressed="${qtab==='all'}">전체 ${X.length}</button><button data-t="qwait" aria-pressed="${qtab==='wait'}">대기 ${X.filter(x=>x.wait>0).length}</button><button data-t="qbad" aria-pressed="${qtab==='bad'}">불량 ${X.filter(x=>x.bad>0).length}</button><button data-t="filter" aria-expanded="${document.body.classList.contains('filter')}">${on?'필터 적용 중':'검색·필터'}</button>`;
   const S={};for(const k of ['done','qn','ok','dim','chip','qb','ob','broken','bad','wait'])S[k]=sum(Y,k);
@@ -310,6 +321,33 @@ function qtable(L){
   const num=(v,c='')=>`<td class="n ${c} ${v?'':'zero'}">${v}</td>`;
   $('qbd').innerHTML=Y.map(x=>`<tr class="r" data-lot="${esc(x.lot)}"><td><button class="open" aria-label="로트 ${esc(x.lot)} 열기">${esc(x.lot.replace(/(.)\s*\(.*/,'$1'))}</button></td><td class="pc">${x.jobs.map(j=>j.no).join(', ')}</td><td class="pc">${esc([...new Set(x.jobs.map(j=>j.model))].join(', '))}</td>${num(x.done,'pc')+num(x.qn)+num(x.ok)+num(x.dim,'pc')+num(x.chip,'pc')}<td class="n pc ${x.broken?'':'zero'}" data-tip="외주 파손 ${x.ob}\n검사 파손 ${x.qb}">${x.broken}</td><td class="n ${x.bad?'bad':'zero'}">${x.bad}</td>${num(x.wait)}<td class="n">${rate(x.rate)}</td><td class="pc">${esc(x.who.join(', '))}</td><td class="pc">${md(x.last)}</td></tr>`).join('')||`<tr><td colspan="${H.length}"><div class="empty">${qtab==='wait'?'검사 대기 중인 로트가 없습니다.':qtab==='bad'?'불량이 있는 로트가 없습니다.':'가공한 로트가 없습니다.'}</div></td></tr>`;
   $('qft').innerHTML=Y.length?`<tr><td>합계</td><td class="pc" colspan="2"></td>${num(S.done,'pc')+num(S.qn)+num(S.ok)+num(S.dim,'pc')+num(S.chip,'pc')+num(S.broken,'pc')+num(S.bad)+num(S.wait)}<td class="n">${rate(S.qn?S.ok/(S.qn+sum(Y.filter(x=>x.qn),'ob')):null)}</td><td class="pc" colspan="2"></td></tr>`:'';
+}
+/** 불량 분석: 검사 기록은 검사일, 외주 파손은 가공 현황의 파손 일자로 기간을 나눔 */
+const ym=d=>d?d.slice(0,7):'';
+function perMonth(){const t=ym(asof),y=+t.slice(0,4),m=+t.slice(5);return {this:t,last:m>1?`${y}-${String(m-1).padStart(2,'0')}`:`${y-1}-12`}}
+function qana(L){
+  const P=perMonth(),inPer=d=>qper==='all'||(!!d&&ym(d)===P[qper]),on=['f-country','f-model','f-trans','f-q'].some(i=>$(i).value);
+  const ml=s=>`${+s.slice(5)}월`;
+  $('mtabs').innerHTML=[['all','전체'],['this',`이번 달 ${ml(P.this)}`],['last',`지난달 ${ml(P.last)}`]].map(([k,l])=>`<button data-t="p-${k}" aria-pressed="${qper===k}">${l}</button>`).join('')+`<button data-t="filter" aria-expanded="${document.body.classList.contains('filter')}">${on?'필터 적용 중':'검색·필터'}</button>`;
+  const R=[],O=[];
+  for(const j of L){for(const r of j.qlog)if(inPer(r.d))R.push([j,r.d,r]);for(const x of j.log)if(x.k==='broken'&&inPer(x.d))O.push([j,x.d,x.q])}
+  const agg=key=>{const g=new Map(),get=k=>{if(!g.has(k))g.set(k,{k,qn:0,ok:0,dim:0,chip:0,qb:0,ob:0});return g.get(k)};
+    for(const [j,d,r] of R){const x=get(key(j,d));x.qn+=r.n;x.ok+=r.ok;x.dim+=r.dim;x.chip+=r.chip;x.qb+=r.qb}
+    for(const [j,d,q] of O)get(key(j,d)).ob+=q;
+    return [...g.values()].map(x=>Object.assign(x,{bad:x.dim+x.chip+x.qb+x.ob,rate:x.qn?x.ok/(x.qn+x.ob):null}))};
+  const T=agg(()=>'')[0]||{qn:0,ok:0,dim:0,chip:0,qb:0,ob:0,bad:0,rate:null};
+  $('qcnt').textContent=qper==='all'?'전체 기간':qper==='this'?`${ml(P.this)}`:`${ml(P.last)}`;
+  $('qsum').innerHTML=`<span>검사 <b>${T.qn}</b></span><span>합격 <b>${T.ok}</b></span><span>불량 <b>${T.bad}</b></span><span>합격률 <b>${rate(T.rate)}</b></span>`;
+  if(!T.qn&&!T.bad){$('qana').innerHTML='<div class="empty">이 기간에 검사나 불량 기록이 없습니다.</div>';return}
+  const num=(v,c='')=>`<td class="n ${c} ${v?'':'zero'}">${v}</td>`,pc=v=>v?(v/T.bad*100).toFixed(0)+'%':'–';
+  const why=[['치수',T.dim],['치핑',T.chip],['파손 (검사)',T.qb],['파손 (외주)',T.ob]],mx=Math.max(1,...why.map(w=>w[1]));
+  let h=`<h3>불량 사유별</h3><table class="qt"><thead><tr><th>사유</th><th class="n">수량</th><th class="n">비율</th><th></th></tr></thead><tbody>${why.map(([l,v])=>`<tr><td>${l}</td>${num(v)}<td class="n">${pc(v)}</td><td class="barc"><div class="qbar" style="width:${v/mx*100}%;${v?'':'display:none'}"></div></td></tr>`).join('')}</tbody><tfoot><tr><td>합계</td>${num(T.bad)}<td class="n">${T.bad?'100%':'–'}</td><td></td></tr></tfoot></table>`;
+  const tbl=(title,first,rows)=>`<h3>${title}</h3><table class="qt"><thead><tr><th>${first}</th><th class="n">검사</th><th class="n">합격</th><th class="n pc">치수</th><th class="n pc">치핑</th><th class="n pc">파손(검사)</th><th class="n pc">파손(외주)</th><th class="n">불량</th><th class="n">합격률</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${esc(x.label||x.k)}</td>${num(x.qn)+num(x.ok)+num(x.dim,'pc')+num(x.chip,'pc')+num(x.qb,'pc')+num(x.ob,'pc')}<td class="n ${x.bad?'bad':'zero'}">${x.bad}</td><td class="n">${rate(x.rate)}</td></tr>`).join('')}</tbody></table>`;
+  h+=tbl('제품모델별','제품모델',agg(j=>j.model).sort((a,b)=>b.bad-a.bad||b.qn-a.qn));
+  h+=tbl('월별','월',agg((j,d)=>ym(d)).sort((a,b)=>(!a.k)-(!b.k)||b.k.localeCompare(a.k)).map(x=>Object.assign(x,{label:x.k?`${x.k.slice(0,4)}년 ${+x.k.slice(5)}월`:'이전 수량 (날짜 없음)'})));
+  const top=agg(j=>j.batch).filter(x=>x.bad).sort((a,b)=>b.bad-a.bad||(b.rate==null)-(a.rate==null)||a.rate-b.rate).slice(0,10);
+  h+=`<h3>불량 많은 로트 (상위 10개)</h3>`+(top.length?`<table class="qt"><thead><tr><th class="n">순위</th><th>로트</th><th class="n">불량</th><th>주요 사유</th><th class="n">합격률</th></tr></thead><tbody>${top.map((x,i)=>`<tr class="r" data-lot="${esc(x.k)}"><td class="n">${i+1}</td><td><button class="open">${esc(x.k.replace(/(.)\s*\(.*/,'$1'))}</button></td><td class="n bad">${x.bad}</td><td>${[['치수',x.dim],['치핑',x.chip],['파손(검사)',x.qb],['파손(외주)',x.ob]].filter(w=>w[1]).sort((a,b)=>b[1]-a[1]).map(w=>w[0]+' '+w[1]).join(', ')}</td><td class="n">${rate(x.rate)}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">불량이 있는 로트가 없습니다.</div>');
+  $('qana').innerHTML=h;
 }
 const badText=x=>BAD.map(([k,l])=>x[k==='broken'?'qb':k]?`${l} ${x[k==='broken'?'qb':k]}`:'').filter(Boolean).join(', ');
 function showLot(lot,msg){
@@ -457,7 +495,9 @@ $('out').onclick=()=>{auth.view='';auth.name='';store.set('view','');store.set('
 $('login').onclick=()=>{if(D&&D.admin){auth.token='';store.set('token','');refresh()}else askCode('login')};
 ['f-country','f-model','f-trans','f-status'].forEach(i=>$(i).onchange=render);$('f-q').oninput=render;
 $('menu').onclick=()=>$('menu').setAttribute('aria-expanded',document.body.classList.toggle('menu'));
-$('mtabs').onclick=e=>{const t=e.target.dataset.t;if(!t)return;if(t==='filter')document.body.classList.toggle('filter');else if(t[0]==='q')qtab=t.slice(1);else left=t==='left';render()};
+$('mtabs').onclick=e=>{const t=e.target.dataset.t;if(!t)return;if(t==='filter')document.body.classList.toggle('filter');else if(t[0]==='q')qtab=t.slice(1);else if(t.startsWith('p-'))qper=t.slice(2);else left=t==='left';render()};
+$('qmode').onclick=e=>{const q=e.target.dataset.q;if(!q)return;qmode=q;render()};
+$('qana').onclick=e=>{const r=e.target.closest('[data-lot]');if(r)showLot(r.dataset.lot)};
 $('views').onclick=e=>{const v=e.target.dataset.v;if(!v)return;view=v;viewSet=true;render()};
 $('qbd').onclick=e=>{const r=e.target.closest('[data-lot]');if(r)showLot(r.dataset.lot)};
 $('reset').onclick=()=>{['f-country','f-model','f-trans','f-status','f-q'].forEach(i=>$(i).value='');sortKey='no';sortDir=1;render()};
