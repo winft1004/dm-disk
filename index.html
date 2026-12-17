@@ -97,16 +97,18 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 textarea{width:100%;min-height:240px;font:inherit;font-size:16px;color:inherit;background:var(--page);border:1px solid var(--axis);border-radius:8px;padding:10px}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--surface);padding:11px 18px;border-radius:8px;z-index:20;display:none;max-width:90vw}
 .monly{display:none}[hidden]{display:none!important}
+body:not(.filter) .filters{display:none}
+#mtabs{display:flex;gap:8px;margin-bottom:12px}#mtabs button{border-radius:20px;padding:7px 24px;min-width:150px}
+#mtabs [aria-pressed=true]{background:#2370cd;border-color:#2370cd;color:#fff;font-weight:700}
 @media screen and (max-width:760px){
  main{padding:8px 8px calc(76px + env(safe-area-inset-bottom))}
  header{gap:6px 8px;margin-bottom:4px}h1{font-size:17px;flex:1 1 60%}#print{display:none}header:has(#install:not([hidden])) h1{flex-basis:40%}
  .monly{display:block}#menu{padding:5px 13px}
- body:not(.menu) :is(#refresh,#login,.src),body:not(.filter) .filters,.kpis,.thead,.wrap,#notice .warn{display:none}
+ body:not(.menu) :is(#refresh,#login,.src),.kpis,.thead,.wrap,#notice .warn{display:none}
  #refresh,#login{order:4;flex:1 1 40%;min-height:44px}.src{order:5;flex-basis:100%;font-size:13px}
  #msum{display:flex;justify-content:space-between;align-items:baseline;color:var(--ink2);font-size:13px;padding:0 3px}
  #msum b{color:var(--ink);font-size:16px}#msum .big b{font-size:24px}
- #mtabs{display:flex;gap:6px;margin:6px 0}#mtabs button{flex:1;padding:6px 0;border-radius:18px;font-size:14px;min-height:36px}
- #mtabs [aria-pressed=true]{background:#2370cd;border-color:#2370cd;color:#fff;font-weight:700}
+ #mtabs{display:flex;gap:6px;margin:6px 0}#mtabs button{flex:1;padding:6px 0;min-width:0;border-radius:18px;font-size:14px;min-height:36px}
  .filters label{flex:1 1 44%;flex-direction:column;align-items:stretch;gap:2px;font-size:13px}.filters label>*{font-size:16px;width:100%;min-height:42px}
  #jobs{padding:0;border:0;background:none}.cards{display:block}
  .mt{font-variant-numeric:tabular-nums}.mt th{position:sticky;top:0;background:var(--page);font-size:12px;padding:4px 2px;z-index:1}
@@ -118,7 +120,7 @@ textarea{width:100%;min-height:240px;font:inherit;font-size:16px;color:inherit;b
  .adminbar button{flex:1;min-height:46px;padding:6px}#toast{bottom:84px;width:max-content}
 }
 @media screen and (max-width:385px){.mt td{font-size:13px;padding:0 1px}.mt th{font-size:11px;padding:4px 1px}.mt td:nth-child(3){font-size:11px}.mt .bt{max-width:78px;gap:3px}.mt .rest{font-size:15px}#msum{font-size:12px}#msum b{font-size:15px}#msum .big b{font-size:21px}}
-@media print{.adminbar,#toast,dialog{display:none!important}}
+@media print{.adminbar,#toast,dialog,#mtabs,.filters{display:none!important}}
 </style>
 </head>
 <body>
@@ -137,7 +139,7 @@ textarea{width:100%;min-height:240px;font:inherit;font-size:16px;color:inherit;b
  <button id="notify">단톡방에 알리기<span class="badge" id="pend">0</span></button>
 </div>
 <div id="msum" class="monly">불러오는 중입니다…</div>
-<div id="mtabs" class="monly"></div>
+<div id="mtabs"></div>
 <div class="filters">
  <label>구분 <select id="f-country"></select></label>
  <label>제품모델 <select id="f-model"></select></label>
@@ -150,7 +152,7 @@ textarea{width:100%;min-height:240px;font:inherit;font-size:16px;color:inherit;b
 <section class="kpis" id="kpis"></section>
 <section class="card" id="jobs" style="margin-bottom:12px">
  <div class="thead"><div><h2>작업별 현황 <span id="cnt"></span></h2><div class="sub" id="hint" style="margin-bottom:0"></div></div>
- <div class="legend"><span><i style="background:var(--done)"></i>가공</span><span><i style="background:var(--broken)"></i>파손</span><span><i style="background:var(--etc)"></i>기타</span><span><i style="background:var(--rest)"></i>잔량</span></div></div>
+ <div class="legend"><span><i style="background:var(--done)"></i>가공</span><span><i style="background:var(--broken)"></i>파손</span><span><i style="background:var(--etc)"></i>기타(샘플+변경)</span><span><i style="background:var(--rest)"></i>잔량</span></div></div>
  <div class="wrap"><table><thead><tr id="hd"></tr></thead><tbody id="bd"></tbody><tfoot id="ft"></tfoot></table></div>
  <div class="cards" id="cards"></div>
  <div id="mwarn" class="monly"></div>
@@ -236,7 +238,7 @@ const ICON={check:'<path d="M7 1 13.5 13H.5Z" fill="var(--crit)"/><path d="M7 5v
  wait:'<circle cx="7" cy="7" r="5.5" fill="none" stroke="var(--ink2)" stroke-width="2"/>',
  fin:'<circle cx="7" cy="7" r="6.5" fill="var(--good)"/><path d="m4 7 2.2 2.2L10 5.2" fill="none" stroke="#fff" stroke-width="1.7"/>'};
 
-const COLS=[['no','순번'],['status','상태'],['batch','배치번호'],['model','제품모델'],['trans','투과도'],['shade','Shade'],['country','구분'],['cond','조건'],['reqDate','의뢰일'],['age','경과','n'],['req','의뢰','n'],['done','가공','n'],['broken','파손','n'],['sample','샘플','n'],['change','변경','n'],['rest','잔량','n'],[null,'진행'],['last','최근 처리']];
+const COLS=[['no','순번'],['status','상태'],['batch','배치번호'],['model','제품모델'],['trans','투과도'],['shade','Shade'],['country','구분'],['cond','조건'],['reqDate','의뢰일'],['age','경과','n'],['req','의뢰','n'],['done','가공','n'],['broken','파손','n'],['etc','기타','n'],['rest','잔량','n'],[null,'진행'],['last','최근 처리']];
 function render(){
   if(!D)return;
   const c=$('f-country').value,m=$('f-model').value,t=$('f-trans').value,s=$('f-status').value,q=$('f-q').value.trim().toLowerCase();
@@ -284,19 +286,19 @@ const seg=j=>{const base=Math.max(j.req,j.req-j.rest)||1,g=(v,c)=>v>0?`<i style=
   return `<div class="seg" data-tip="의뢰 ${j.req}\n가공 ${j.done}\n파손 ${j.broken}\n기타 ${j.etc} (샘플 ${j.sample}, 변경 ${j.change})\n잔량 ${j.rest}">${g(j.done,'done')+g(j.broken,'broken')+g(j.etc,'etc')+g(j.rest,'rest')}</div>`};
 const age=j=>j.age==null?'':`<span class="${j.age>=LONG_DAYS?'long':''}">${j.age}일</span>`;
 function table(L,T){
-  $('cnt').textContent=`${L.length}건`;
   $('hd').innerHTML=COLS.map(([k,l,c])=>`<th class="${c||''}" ${k&&k===sortKey?`aria-sort="${sortDir>0?'ascending':'descending'}"`:''}>${k?`<span role="button" tabindex="0" data-k="${k}">${l}${k===sortKey?(sortDir>0?' ▲':' ▼'):''}</span>`:l}</th>`).join('');
   const val=(j,k)=>k==='status'?ORDER[j.status]:j[k];
   L.sort((a,b)=>{if(!sortKey)return ORDER[a.status]-ORDER[b.status]||(b.age??0)-(a.age??0)||a.no-b.no;
     const p=val(a,sortKey),q=val(b,sortKey);if(p==null||q==null)return (p==null)-(q==null)||a.no-b.no;
     return (typeof p==='number'?p-q:String(p).localeCompare(String(q),'ko'))*sortDir||a.no-b.no});
+  const M=left?L.filter(j=>j.status!=='fin'):L;$('cnt').textContent=`${M.length}건`;
   const num=v=>`<td class="n ${v?'':'zero'}">${v}</td>`,none='<div class="empty">조건에 맞는 작업이 없습니다.</div>';
-  $('bd').innerHTML=L.map(j=>`<tr class="r ${j.status==='fin'?'fin':''}" data-no="${j.no}"><td><button class="open" aria-label="순번 ${j.no} 열기">${j.no}</button></td><td>${stat(j)}</td><td><b>${esc(j.batch)}</b></td><td>${esc(j.model)}</td><td>${esc(j.trans)}</td><td>${esc(j.shade)}</td><td>${esc(j.country)}</td><td>${esc(j.cond)}</td><td>${md(j.reqDate)}</td><td class="n">${age(j)}</td>${num(j.req)+num(j.done)+num(j.broken)+num(j.sample)+num(j.change)}<td class="n rest ${j.rest?'':'zero'}">${j.rest}</td><td>${seg(j)}</td><td>${j.last?md(j.last):j.rest<j.req?'이전':'–'}</td></tr>`).join('')||`<tr><td colspan="${COLS.length}">${none}</td></tr>`;
-  const M=left?L.filter(j=>j.status!=='fin'):L,ic=k=>`<svg viewBox="0 0 14 14" aria-hidden="true">${ICON[k]}</svg>`,on=['f-country','f-model','f-trans','f-status','f-q'].some(i=>$(i).value);
+  $('bd').innerHTML=M.map(j=>`<tr class="r ${j.status==='fin'?'fin':''}" data-no="${j.no}"><td><button class="open" aria-label="순번 ${j.no} 열기">${j.no}</button></td><td>${stat(j)}</td><td><b>${esc(j.batch)}</b></td><td>${esc(j.model)}</td><td>${esc(j.trans)}</td><td>${esc(j.shade)}</td><td>${esc(j.country)}</td><td>${esc(j.cond)}</td><td>${md(j.reqDate)}</td><td class="n">${age(j)}</td>${num(j.req)+num(j.done)+num(j.broken)+num(j.etc)}<td class="n rest ${j.rest?'':'zero'}">${j.rest}</td><td>${seg(j)}</td><td>${j.last?md(j.last):j.rest<j.req?'이전':'–'}</td></tr>`).join('')||`<tr><td colspan="${COLS.length}">${none}</td></tr>`;
+  const ic=k=>`<svg viewBox="0 0 14 14" aria-hidden="true">${ICON[k]}</svg>`,on=['f-country','f-model','f-trans','f-status','f-q'].some(i=>$(i).value);
   $('msum').innerHTML=`<span class="big">잔량 <b>${T.rest}</b></span><span>의뢰 <b>${T.req}</b></span><span>가공 <b>${T.done}</b></span><span>파손 <b>${T.broken}</b></span><span>기타 <b>${T.etc}</b></span>`;
   $('mtabs').innerHTML=`<button data-t="all" aria-pressed="${!left}">전체 ${L.length}</button><button data-t="left" aria-pressed="${left}">남은 작업 ${L.filter(j=>j.status!=='fin').length}</button><button data-t="filter" aria-expanded="${document.body.classList.contains('filter')}">${on?'필터 적용 중':'검색·필터'}</button>`;
   $('cards').innerHTML=M.length?`<table class="mt"><thead><tr><th class="n">번호</th><th>배치</th><th>제품</th><th class="n">의뢰</th><th class="n">가공</th><th class="n">파손</th><th class="n">기타</th><th class="n">잔량</th></tr></thead><tbody>${M.map(j=>`<tr class="${j.status==='fin'?'fin':''}" data-no="${j.no}"><td class="n"><button class="open" aria-label="순번 ${j.no} ${STAT[j.status]} 열기">${j.no}</button></td><td><span class="bt">${ic(j.status)}${esc(j.batch.replace(/(.)\s*\(.*/,'$1'))}</span></td><td>${esc([j.model,j.trans,j.shade].filter((v,i,a)=>v&&v!==j.batch&&a.indexOf(v)===i).join(' '))}</td>${num(j.req)+num(j.done)+num(j.broken)+num(j.etc)}<td class="n rest ${j.rest<0?'neg':j.rest?'':'zero'}">${j.rest}</td></tr>`).join('')}</tbody></table><div class="mkey">${['fin','work','wait','check'].map(k=>`<span>${ic(k)}${STAT[k]}</span>`).join('')}<span>기타 = 샘플 + 변경</span></div>`:none;
-  $('ft').innerHTML=L.length?`<tr><td colspan="10">합계</td>${['req','done','broken','sample','change','rest'].map(k=>`<td class="n">${T[k]}</td>`).join('')}<td colspan="2"></td></tr>`:'';
+  $('ft').innerHTML=M.length?`<tr><td colspan="10">합계</td>${['req','done','broken','etc','rest'].map(k=>`<td class="n">${sum(M,k)}</td>`).join('')}<td colspan="2"></td></tr>`:'';
 }
 
 /* ---------- 입력 창 ---------- */
