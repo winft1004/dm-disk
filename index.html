@@ -117,6 +117,7 @@ textarea{width:100%;min-height:240px;font:inherit;font-size:16px;color:inherit;b
  .adminbar{position:fixed;left:0;right:0;bottom:0;z-index:5;margin:0;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:var(--surface);border-top:1px solid var(--grid)}
  .adminbar button{flex:1;min-height:46px;padding:6px}#toast{bottom:84px;width:max-content}
 }
+@media screen and (max-width:385px){.mt td{font-size:13px;padding:0 1px}.mt th{font-size:11px;padding:4px 1px}.mt td:nth-child(3){font-size:11px}.mt .bt{max-width:78px;gap:3px}.mt .rest{font-size:15px}#msum{font-size:12px}#msum b{font-size:15px}#msum .big b{font-size:21px}}
 @media print{.adminbar,#toast,dialog{display:none!important}}
 </style>
 </head>
@@ -149,7 +150,7 @@ textarea{width:100%;min-height:240px;font:inherit;font-size:16px;color:inherit;b
 <section class="kpis" id="kpis"></section>
 <section class="card" id="jobs" style="margin-bottom:12px">
  <div class="thead"><div><h2>작업별 현황 <span id="cnt"></span></h2><div class="sub" id="hint" style="margin-bottom:0"></div></div>
- <div class="legend"><span><i style="background:var(--done)"></i>가공</span><span><i style="background:var(--broken)"></i>파손</span><span><i style="background:var(--etc)"></i>샘플·변경</span><span><i style="background:var(--rest)"></i>잔량</span></div></div>
+ <div class="legend"><span><i style="background:var(--done)"></i>가공</span><span><i style="background:var(--broken)"></i>파손</span><span><i style="background:var(--etc)"></i>기타</span><span><i style="background:var(--rest)"></i>잔량</span></div></div>
  <div class="wrap"><table><thead><tr id="hd"></tr></thead><tbody id="bd"></tbody><tfoot id="ft"></tfoot></table></div>
  <div class="cards" id="cards"></div>
  <div id="mwarn" class="monly"></div>
@@ -223,7 +224,7 @@ function build(){
     if(d){if(k==='req'){if(!j.reqDate||d<j.reqDate)j.reqDate=d}else if(!j.last||d>j.last)j.last=d}
   }
   jobs=[...m.values()];
-  for(const j of jobs){j.rest=j.req-j.done-j.broken-j.sample-j.change;
+  for(const j of jobs){j.etc=j.sample+j.change;j.rest=j.req-j.done-j.broken-j.etc;
     j.status=j.rest<0||j.unknown||!j.req?'check':j.rest===0?'fin':j.rest===j.req?'wait':'work';
     j.age=j.rest>0&&j.reqDate?Math.max(0,day(asof)-day(j.reqDate)):null;
     j.log.sort((a,b)=>(a.k!=='req')-(b.k!=='req')||(a.d||'').localeCompare(b.d||''))}
@@ -240,10 +241,10 @@ function render(){
   if(!D)return;
   const c=$('f-country').value,m=$('f-model').value,t=$('f-trans').value,s=$('f-status').value,q=$('f-q').value.trim().toLowerCase();
   const L=jobs.filter(j=>(!c||j.country===c)&&(!m||j.model===m)&&(!t||j.trans===t)&&(!s||j.status===s)&&(!q||[j.batch,j.shade,j.cond,j.model].join(' ').toLowerCase().includes(q)));
-  const T={};['req','done','broken','sample','change','rest'].forEach(k=>T[k]=sum(L,k));
+  const T={};['req','done','broken','sample','change','etc','rest'].forEach(k=>T[k]=sum(L,k));
   const n=k=>L.filter(j=>j.status===k).length;
   const K=(l,v,s,h='')=>`<div class="card kpi ${h}"><div class="l">${l}</div><div class="v">${v.toLocaleString()}</div><div class="s">${s}</div></div>`;
-  $('kpis').innerHTML=K('잔량',T.rest,`대기 ${n('wait')}건 · 진행 중 ${n('work')}건 · 완료 ${n('fin')}건${n('check')?` · 수량 확인 ${n('check')}건`:''}`,'hero')+K('의뢰',T.req,`작업 ${L.length}건`)+K('가공',T.done,`의뢰 대비 ${pct(T.done,T.req)}`)+K('파손',T.broken,`파손율 ${pct(T.broken,T.done+T.broken)} (가공+파손 기준)`)+K('샘플·변경',T.sample+T.change,`샘플 ${T.sample} · 변경 ${T.change}`);
+  $('kpis').innerHTML=K('잔량',T.rest,`대기 ${n('wait')}건 · 진행 중 ${n('work')}건 · 완료 ${n('fin')}건${n('check')?` · 수량 확인 ${n('check')}건`:''}`,'hero')+K('의뢰',T.req,`작업 ${L.length}건`)+K('가공',T.done,`의뢰 대비 ${pct(T.done,T.req)}`)+K('파손',T.broken,`파손율 ${pct(T.broken,T.done+T.broken)} (가공+파손 기준)`)+K('기타',T.etc,`샘플 ${T.sample} · 변경 ${T.change}`);
   const bad=[];
   for(const j of L){const h=`순번 ${j.no} ${esc(j.batch)}`;
     if(!j.req)bad.push(`${h}: 의뢰 기록이 없습니다.`);
@@ -280,7 +281,7 @@ function models(L){
 
 const stat=j=>`<span class="st"><svg viewBox="0 0 14 14" aria-hidden="true">${ICON[j.status]}</svg>${STAT[j.status]}</span>`;
 const seg=j=>{const base=Math.max(j.req,j.req-j.rest)||1,g=(v,c)=>v>0?`<i style="flex:${v/base} 0 0;background:var(--${c})"></i>`:'';
-  return `<div class="seg" data-tip="의뢰 ${j.req}\n가공 ${j.done}\n파손 ${j.broken}\n샘플·변경 ${j.sample+j.change}\n잔량 ${j.rest}">${g(j.done,'done')+g(j.broken,'broken')+g(j.sample+j.change,'etc')+g(j.rest,'rest')}</div>`};
+  return `<div class="seg" data-tip="의뢰 ${j.req}\n가공 ${j.done}\n파손 ${j.broken}\n기타 ${j.etc} (샘플 ${j.sample}, 변경 ${j.change})\n잔량 ${j.rest}">${g(j.done,'done')+g(j.broken,'broken')+g(j.etc,'etc')+g(j.rest,'rest')}</div>`};
 const age=j=>j.age==null?'':`<span class="${j.age>=LONG_DAYS?'long':''}">${j.age}일</span>`;
 function table(L,T){
   $('cnt').textContent=`${L.length}건`;
@@ -292,9 +293,9 @@ function table(L,T){
   const num=v=>`<td class="n ${v?'':'zero'}">${v}</td>`,none='<div class="empty">조건에 맞는 작업이 없습니다.</div>';
   $('bd').innerHTML=L.map(j=>`<tr class="r ${j.status==='fin'?'fin':''}" data-no="${j.no}"><td><button class="open" aria-label="순번 ${j.no} 열기">${j.no}</button></td><td>${stat(j)}</td><td><b>${esc(j.batch)}</b></td><td>${esc(j.model)}</td><td>${esc(j.trans)}</td><td>${esc(j.shade)}</td><td>${esc(j.country)}</td><td>${esc(j.cond)}</td><td>${md(j.reqDate)}</td><td class="n">${age(j)}</td>${num(j.req)+num(j.done)+num(j.broken)+num(j.sample)+num(j.change)}<td class="n rest ${j.rest?'':'zero'}">${j.rest}</td><td>${seg(j)}</td><td>${j.last?md(j.last):j.rest<j.req?'이전':'–'}</td></tr>`).join('')||`<tr><td colspan="${COLS.length}">${none}</td></tr>`;
   const M=left?L.filter(j=>j.status!=='fin'):L,ic=k=>`<svg viewBox="0 0 14 14" aria-hidden="true">${ICON[k]}</svg>`,on=['f-country','f-model','f-trans','f-status','f-q'].some(i=>$(i).value);
-  $('msum').innerHTML=`<span class="big">잔량 <b>${T.rest}</b></span><span>의뢰 <b>${T.req}</b></span><span>가공 <b>${T.done}</b></span><span>파손 <b>${T.broken}</b></span>`;
+  $('msum').innerHTML=`<span class="big">잔량 <b>${T.rest}</b></span><span>의뢰 <b>${T.req}</b></span><span>가공 <b>${T.done}</b></span><span>파손 <b>${T.broken}</b></span><span>기타 <b>${T.etc}</b></span>`;
   $('mtabs').innerHTML=`<button data-t="all" aria-pressed="${!left}">전체 ${L.length}</button><button data-t="left" aria-pressed="${left}">남은 작업 ${L.filter(j=>j.status!=='fin').length}</button><button data-t="filter" aria-expanded="${document.body.classList.contains('filter')}">${on?'필터 적용 중':'검색·필터'}</button>`;
-  $('cards').innerHTML=M.length?`<table class="mt"><thead><tr><th class="n">번호</th><th>배치</th><th>제품</th><th class="n">의뢰</th><th class="n">가공</th><th class="n">파손</th><th class="n">잔량</th></tr></thead><tbody>${M.map(j=>`<tr class="${j.status==='fin'?'fin':''}" data-no="${j.no}"><td class="n"><button class="open" aria-label="순번 ${j.no} ${STAT[j.status]} 열기">${j.no}</button></td><td><span class="bt">${ic(j.status)}${esc(j.batch.replace(/(.)\s*\(.*/,'$1'))}</span></td><td>${esc([j.model,j.trans,j.shade].filter((v,i,a)=>v&&v!==j.batch&&a.indexOf(v)===i).join(' '))}</td>${num(j.req)+num(j.done)+num(j.broken)}<td class="n rest ${j.rest<0?'neg':j.rest?'':'zero'}">${j.rest}</td></tr>`).join('')}</tbody></table><div class="mkey">${['fin','work','wait','check'].map(k=>`<span>${ic(k)}${STAT[k]}</span>`).join('')}<span>샘플·변경 수량은 작업을 누르면 보입니다.</span></div>`:none;
+  $('cards').innerHTML=M.length?`<table class="mt"><thead><tr><th class="n">번호</th><th>배치</th><th>제품</th><th class="n">의뢰</th><th class="n">가공</th><th class="n">파손</th><th class="n">기타</th><th class="n">잔량</th></tr></thead><tbody>${M.map(j=>`<tr class="${j.status==='fin'?'fin':''}" data-no="${j.no}"><td class="n"><button class="open" aria-label="순번 ${j.no} ${STAT[j.status]} 열기">${j.no}</button></td><td><span class="bt">${ic(j.status)}${esc(j.batch.replace(/(.)\s*\(.*/,'$1'))}</span></td><td>${esc([j.model,j.trans,j.shade].filter((v,i,a)=>v&&v!==j.batch&&a.indexOf(v)===i).join(' '))}</td>${num(j.req)+num(j.done)+num(j.broken)+num(j.etc)}<td class="n rest ${j.rest<0?'neg':j.rest?'':'zero'}">${j.rest}</td></tr>`).join('')}</tbody></table><div class="mkey">${['fin','work','wait','check'].map(k=>`<span>${ic(k)}${STAT[k]}</span>`).join('')}<span>기타 = 샘플 + 변경</span></div>`:none;
   $('ft').innerHTML=L.length?`<tr><td colspan="10">합계</td>${['req','done','broken','sample','change','rest'].map(k=>`<td class="n">${T[k]}</td>`).join('')}<td colspan="2"></td></tr>`:'';
 }
 
@@ -330,7 +331,7 @@ function newOrder(){
 function showJob(no,msg){
   const j=jobs.find(x=>x.no===no);if(!j){dlg.close();return}
   const ad=!!D.admin,sub=esc([j.model,j.trans,j.shade,j.country,j.cond].filter((v,i,a)=>v&&a.indexOf(v)===i).join(' · '));
-  open(head(`${j.no}. ${esc(j.batch)}`,sub)+`<div class="after">${stat(j)} · 의뢰 ${j.req} · 가공 ${j.done} · 파손 ${j.broken} · 샘플 ${j.sample} · 변경 ${j.change} · <b>잔량 ${j.rest}</b></div>`+
+  open(head(`${j.no}. ${esc(j.batch)}`,sub)+`<div class="after">${stat(j)} · 의뢰 ${j.req} · 가공 ${j.done} · 파손 ${j.broken} · 기타 ${j.etc}${j.etc?` (샘플 ${j.sample}, 변경 ${j.change})`:''} · <b>잔량 ${j.rest}</b></div>`+
   (ad?`<form id="fe"><div class="f"><label class="w">일자<input type="date" name="date" value="${D.today}" max="${D.today}" required></label>${['가공','파손','안산','12T'].map(k=>`<label>${LABEL[k]}<input name="${k}" type="number" inputmode="numeric" min="0" max="9999" placeholder="0"></label>`).join('')}<label class="w">추가 의뢰<input name="의뢰" type="number" inputmode="numeric" min="0" max="9999" placeholder="0"></label></div><div class="after" id="aft"></div><div class="err" role="alert"></div><div class="acts"><button class="primary">수량 저장</button></div></form>`:'')+
   `<div class="sec"><b>처리 이력</b><ul class="hl">${j.log.map(x=>`<li data-id="${esc(x.id)}"><div class="ln"><span>${x.d?x.d.replace(/-/g,'.'):esc(x.raw||'날짜 없음')} · <b>${esc(LABEL[x.kind]||x.kind)} ${x.q}개</b>${ad?`<small>입력 ${esc(x.by)} ${esc((x.at||'').slice(0,16))}</small>`:''}</span>${ad?'<button type="button" data-edit>수정</button>':''}</div></li>`).join('')}</ul></div>`+
   (ad?`<details class="sec"><summary>작업 정보 수정</summary><form id="fi"><div class="f">${infoFields(j)}</div><div class="err" role="alert"></div><div class="acts"><button>정보 저장</button></div></form></details>`:''));
