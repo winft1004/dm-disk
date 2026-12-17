@@ -117,8 +117,8 @@ body.qcv .filters label:has(#f-status){display:none}
  main{padding:8px 8px calc(76px + env(safe-area-inset-bottom))}
  header{gap:6px 8px;margin-bottom:4px}h1{font-size:17px;flex:1 1 60%}#print{display:none}header:has(#install:not([hidden])) h1{flex-basis:40%}
  .monly{display:block}#menu{padding:5px 13px}
- body:not(.menu) :is(#refresh,#login,.src),.kpis,.thead,.wrap,#notice .warn{display:none}
- #refresh,#login{order:4;flex:1 1 40%;min-height:44px}.src{order:5;flex-basis:100%;font-size:13px}
+ body:not(.menu) :is(#refresh,#login,#out,.src),.kpis,.thead,.wrap,#notice .warn{display:none}
+ #refresh,#login,#out{order:4;flex:1 1 40%;min-height:44px}.src{order:5;flex-basis:100%;font-size:13px}
  #msum{display:flex;justify-content:space-between;align-items:baseline;color:var(--ink2);font-size:13px;padding:0 3px}
  #msum b{color:var(--ink);font-size:16px}#msum .big b{font-size:24px}
  #mtabs{display:flex;gap:6px;margin:6px 0}#mtabs button{flex:1;padding:6px 0;min-width:0;border-radius:18px;font-size:14px;min-height:36px}
@@ -145,7 +145,8 @@ body.qcv .filters label:has(#f-status){display:none}
  <button id="menu" class="monly" aria-expanded="false">메뉴</button>
  <button id="print">인쇄</button>
  <button id="refresh">새로고침</button>
- <button id="login">로그인</button>
+ <button id="out" hidden>로그아웃</button>
+ <button id="login">관리자 로그인</button>
 </header>
 <div class="adminbar" id="adminbar" hidden>
  <button class="primary" id="new">새 의뢰 등록</button>
@@ -221,7 +222,7 @@ async function refresh(quiet){
   try{apply(await call('get'))}
   catch(e){
     if(e.code==='LOGIN'){auth.token='';store.set('token','');busy=false;toast(e.message);return refresh(quiet)}
-    if(e.code==='VIEW'){auth.view='';store.set('view','');$('src').textContent='열람코드가 필요합니다.';askCode('view',e.message)}
+    if(e.code==='VIEW'){auth.view='';store.set('view','');$('src').textContent='코드가 필요합니다.';askCode('view',e.message)}
     else if(e.code==='NAME')askCode('view',auth.name?e.message:'');
     else if(!quiet||!D)$('notice').innerHTML=`<div class="notice"><b>현황을 불러오지 못했습니다</b><div>${esc(e.message)}</div></div>`;
   }finally{busy=false;$('refresh').disabled=false}
@@ -230,7 +231,8 @@ function apply(d){D=d;if(d.token&&auth.token){auth.token=d.token;store.set('toke
   const u=k=>[...new Set(jobs.map(j=>j[k]))].filter(Boolean).sort();
   fill('f-country',u('country'));fill('f-model',u('model'));fill('f-trans',u('trans'));fill('f-status',Object.keys(STAT),STAT);
   const me=D.admin||D.qcUser||'';if(D.qcUser&&!viewSet)view='qc';
-  $('login').textContent=me?`${me} 로그아웃`:'로그인';$('adminbar').hidden=!me;$('new').hidden=!D.admin;
+  $('login').textContent=D.admin?`${D.admin} 로그아웃`:'관리자 로그인';$('adminbar').hidden=!me;$('new').hidden=!D.admin;
+  $('out').hidden=!!D.admin||!auth.view;$('out').textContent=`${D.qcUser||auth.name} 로그아웃`;
   $('pend').textContent=D.pending;$('notify').disabled=!D.pending;
   $('hint').textContent=D.admin?'작업을 누르면 수량 입력과 수정 창이 열립니다.':D.qcUser?'작업을 누르면 처리 이력과 검사 입력이 열립니다.':'작업을 누르면 처리 이력이 열립니다.';
   $('qhint').textContent=me?'로트를 누르면 검사 기록과 검사 입력이 열립니다.':'로트를 누르면 검사 기록이 열립니다.';
@@ -399,7 +401,7 @@ async function send(form,action,p,done){
 const val=f=>Object.fromEntries(new FormData(f));
 function askCode(type,msg=''){
   const ad=type==='login';
-  open(`${ad?head('로그인','관리자 코드나 품질 코드를 넣어 주세요. 이 기기에서는 다음부터 묻지 않습니다.'):head('현황판 열기','처음 한 번만 입력합니다. 이름과 접속 시각이 기록됩니다.')}<form><div class="f">${ad?'':`<label class="w">이름<input name="who" minlength="2" maxlength="20" autocomplete="name" value="${esc(auth.name)}" required></label>`}<label class="w">${ad?'관리자·품질 코드':'열람코드'}<input name="code" type="password" autocomplete="off" autocapitalize="none" value="${ad?'':esc(auth.view)}" required></label></div><div class="err" role="alert">${esc(msg)}</div><div class="acts"><button class="primary">확인</button></div></form>`);
+  open(`${ad?head('관리자 로그인','이 기기에서는 다음부터 코드를 묻지 않습니다.'):head('현황판 열기','처음 한 번만 입력합니다. 이름과 접속 시각이 기록됩니다.<br>품질팀은 품질코드를 넣어 주세요.')}<form><div class="f">${ad?'':`<label class="w">이름<input name="who" minlength="2" maxlength="20" autocomplete="name" value="${esc(auth.name)}" required></label>`}<label class="w">${ad?'관리자 코드':'코드'}<input name="code" type="password" autocomplete="off" autocapitalize="none" value="${ad?'':esc(auth.view)}" required></label></div><div class="err" role="alert">${esc(msg)}</div><div class="acts"><button class="primary">확인</button></div></form>`);
   const f=dlg.querySelector('form');(ad||auth.name?f.code:f.who).focus();
   f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector('.primary'),er=f.querySelector('.err');b.disabled=true;er.textContent='';
     try{if(ad){const r=await call('login',{code:f.code.value});auth.token=r.token;store.set('token',r.token)}
@@ -451,7 +453,8 @@ async function notice(){
 
 /* ---------- 조작 ---------- */
 $('refresh').onclick=()=>refresh();$('print').onclick=()=>print();$('new').onclick=newOrder;$('notify').onclick=notice;
-$('login').onclick=()=>{if(D&&(D.admin||D.qcUser)){auth.token='';store.set('token','');refresh()}else askCode('login')};
+$('out').onclick=()=>{auth.view='';auth.name='';store.set('view','');store.set('name','');view='work';viewSet=false;D=null;$('out').hidden=$('adminbar').hidden=true;document.body.classList.remove('qcv');refresh()};
+$('login').onclick=()=>{if(D&&D.admin){auth.token='';store.set('token','');refresh()}else askCode('login')};
 ['f-country','f-model','f-trans','f-status'].forEach(i=>$(i).onchange=render);$('f-q').oninput=render;
 $('menu').onclick=()=>$('menu').setAttribute('aria-expanded',document.body.classList.toggle('menu'));
 $('mtabs').onclick=e=>{const t=e.target.dataset.t;if(!t)return;if(t==='filter')document.body.classList.toggle('filter');else if(t[0]==='q')qtab=t.slice(1);else left=t==='left';render()};
