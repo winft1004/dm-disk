@@ -100,7 +100,20 @@ textarea{width:100%;min-height:240px;font:inherit;font-size:16px;color:inherit;b
 body:not(.filter) .filters{display:none}
 #mtabs{display:flex;gap:8px;margin-bottom:12px}#mtabs button{border-radius:20px;padding:7px 24px;min-width:150px}
 #mtabs [aria-pressed=true]{background:#2370cd;border-color:#2370cd;color:#fff;font-weight:700}
+#views{display:flex;margin-bottom:12px;border-bottom:1px solid var(--axis)}
+#views button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;margin-bottom:-1px;padding:8px 22px;color:var(--ink2);font-weight:600;font-size:15px}
+#views [aria-pressed=true]{color:var(--ink);border-bottom-color:#2370cd}
+body.qcv :is(.kpis,#jobs,.charts,#msum,#notice .warn){display:none!important}
+body:not(.qcv) #qcsec{display:none}
+body.qcv .filters label:has(#f-status){display:none}
+#qsum{display:flex;flex-wrap:wrap;gap:4px 22px;color:var(--ink2);margin:0 0 10px}#qsum b{color:var(--ink);font-size:20px;font-variant-numeric:tabular-nums}
+.qkey{font-size:12px;color:var(--ink2);padding:8px 0 0}
+.qj{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--grid)}
+.bad{color:var(--crit);font-weight:700}
 @media screen and (max-width:760px){
+ #views{margin:2px 0 4px}#views button{flex:1;padding:7px 0;font-size:15px}
+ #qcsec{padding:0;border:0;background:none}#qcsec .wrap{display:block;overflow:visible}#qsum{gap:2px 12px;font-size:13px;padding:0 3px;margin:0 0 4px}#qsum b{font-size:16px}
+ .qt .pc{display:none}.qt{font-variant-numeric:tabular-nums}.qt th{position:sticky;top:0;background:var(--page);font-size:12px;padding:4px 3px;z-index:1}.qt td{height:36px;padding:0 3px;font-size:14px}.qt .open{font-weight:600}.qkey{padding:8px 3px}
  main{padding:8px 8px calc(76px + env(safe-area-inset-bottom))}
  header{gap:6px 8px;margin-bottom:4px}h1{font-size:17px;flex:1 1 60%}#print{display:none}header:has(#install:not([hidden])) h1{flex-basis:40%}
  .monly{display:block}#menu{padding:5px 13px}
@@ -120,7 +133,7 @@ body:not(.filter) .filters{display:none}
  .adminbar button{flex:1;min-height:46px;padding:6px}#toast{bottom:84px;width:max-content}
 }
 @media screen and (max-width:385px){.mt td{font-size:13px;padding:0 1px}.mt th{font-size:11px;padding:4px 1px}.mt td:nth-child(3){font-size:11px}.mt .bt{max-width:78px;gap:3px}.mt .rest{font-size:15px}#msum{font-size:12px}#msum b{font-size:15px}#msum .big b{font-size:21px}}
-@media print{.adminbar,#toast,dialog,#mtabs,.filters{display:none!important}}
+@media print{.adminbar,#toast,dialog,#mtabs,#views,.filters{display:none!important}}
 </style>
 </head>
 <body>
@@ -132,12 +145,13 @@ body:not(.filter) .filters{display:none}
  <button id="menu" class="monly" aria-expanded="false">메뉴</button>
  <button id="print">인쇄</button>
  <button id="refresh">새로고침</button>
- <button id="login">관리자 로그인</button>
+ <button id="login">로그인</button>
 </header>
 <div class="adminbar" id="adminbar" hidden>
  <button class="primary" id="new">새 의뢰 등록</button>
  <button id="notify">단톡방에 알리기<span class="badge" id="pend">0</span></button>
 </div>
+<div id="views"><button data-v="work" aria-pressed="true">가공 현황</button><button data-v="qc" aria-pressed="false">품질 검사</button></div>
 <div id="msum" class="monly">불러오는 중입니다…</div>
 <div id="mtabs"></div>
 <div class="filters">
@@ -156,6 +170,12 @@ body:not(.filter) .filters{display:none}
  <div class="wrap"><table><thead><tr id="hd"></tr></thead><tbody id="bd"></tbody><tfoot id="ft"></tfoot></table></div>
  <div class="cards" id="cards"></div>
  <div id="mwarn" class="monly"></div>
+</section>
+<section class="card" id="qcsec" style="margin-bottom:12px">
+ <div class="thead"><div><h2>로트별 검사 결과 <span id="qcnt"></span></h2><div class="sub" id="qhint" style="margin-bottom:0"></div></div></div>
+ <div id="qsum"></div>
+ <div class="wrap"><table class="qt"><thead><tr id="qhd"></tr></thead><tbody id="qbd"></tbody><tfoot id="qft"></tfoot></table></div>
+ <div class="qkey">불량 = 치수 + 치핑 + 파손 (외주 파손 포함) · 합격률 = 합격 ÷ (검사 + 외주 파손) · 대기 = 가공 − 검사</div>
 </section>
 <section class="charts">
  <div class="card"><h2>일자별 가공·파손</h2><div class="sub" id="dsub"></div><div class="legend"><span><i style="background:var(--done)"></i>가공</span><span><i style="background:var(--broken)"></i>파손</span></div><div id="daily"></div></div>
@@ -195,7 +215,7 @@ async function call(action,p,again){
 }
 function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',3500)}
 
-let D=null,jobs=[],asof='',sortKey='no',sortDir=1,busy=false,left=false;
+let D=null,jobs=[],asof='',sortKey='no',sortDir=1,busy=false,left=false,view='work',viewSet=false,qtab='all';
 async function refresh(quiet){
   if(busy)return;busy=true;$('refresh').disabled=true;
   try{apply(await call('get'))}
@@ -209,9 +229,11 @@ async function refresh(quiet){
 function apply(d){D=d;if(d.token&&auth.token){auth.token=d.token;store.set('token',d.token)}build();
   const u=k=>[...new Set(jobs.map(j=>j[k]))].filter(Boolean).sort();
   fill('f-country',u('country'));fill('f-model',u('model'));fill('f-trans',u('trans'));fill('f-status',Object.keys(STAT),STAT);
-  $('login').textContent=D.admin?`${D.admin} 로그아웃`:'관리자 로그인';$('adminbar').hidden=!D.admin;
+  const me=D.admin||D.qcUser||'';if(D.qcUser&&!viewSet)view='qc';
+  $('login').textContent=me?`${me} 로그아웃`:'로그인';$('adminbar').hidden=!me;$('new').hidden=!D.admin;
   $('pend').textContent=D.pending;$('notify').disabled=!D.pending;
-  $('hint').textContent=D.admin?'작업을 누르면 수량 입력과 수정 창이 열립니다.':'작업을 누르면 처리 이력이 열립니다.';
+  $('hint').textContent=D.admin?'작업을 누르면 수량 입력과 수정 창이 열립니다.':D.qcUser?'작업을 누르면 처리 이력과 검사 입력이 열립니다.':'작업을 누르면 처리 이력이 열립니다.';
+  $('qhint').textContent=me?'로트를 누르면 검사 기록과 검사 입력이 열립니다.':'로트를 누르면 검사 기록이 열립니다.';
   $('src').textContent=D.last?`최근 수정 ${D.last[0].slice(0,16).replace(/-/g,'.')} · ${D.last[1]}`:`${D.today.replace(/-/g,'.')} 기준`;
   render()}
 
@@ -226,7 +248,11 @@ function build(){
     if(d){if(k==='req'){if(!j.reqDate||d<j.reqDate)j.reqDate=d}else if(!j.last||d>j.last)j.last=d}
   }
   jobs=[...m.values()];
-  for(const j of jobs){j.etc=j.sample+j.change;j.rest=j.req-j.done-j.broken-j.etc;
+  for(const j of jobs)Object.assign(j,{qn:0,ok:0,dim:0,chip:0,qb:0,qlog:[]});
+  for(const [d,n,lot,qn,ok,dim,chip,qb,memo,who,at,id] of D.qc||[]){const j=m.get(+n);if(!j)continue;
+    const x={d,no:+n,lot,n:+qn||0,ok:+ok||0,dim:+dim||0,chip:+chip||0,qb:+qb||0,memo,who,at,id};
+    j.qlog.push(x);j.qn+=x.n;j.ok+=x.ok;j.dim+=x.dim;j.chip+=x.chip;j.qb+=x.qb}
+  for(const j of jobs){j.etc=j.sample+j.change;j.rest=j.req-j.done-j.broken-j.etc;j.wait=Math.max(0,j.done-j.qn);
     j.status=j.rest<0||j.unknown||!j.req?'check':j.rest===0?'fin':j.rest===j.req?'wait':'work';
     j.age=j.rest>0&&j.reqDate?Math.max(0,day(asof)-day(j.reqDate)):null;
     j.log.sort((a,b)=>(a.k!=='req')-(b.k!=='req')||(a.d||'').localeCompare(b.d||''))}
@@ -238,7 +264,7 @@ const ICON={check:'<path d="M7 1 13.5 13H.5Z" fill="var(--crit)"/><path d="M7 5v
  wait:'<circle cx="7" cy="7" r="5.5" fill="none" stroke="var(--ink2)" stroke-width="2"/>',
  fin:'<circle cx="7" cy="7" r="6.5" fill="var(--good)"/><path d="m4 7 2.2 2.2L10 5.2" fill="none" stroke="#fff" stroke-width="1.7"/>'};
 
-const COLS=[['no','순번'],['status','상태'],['batch','배치번호'],['model','제품모델'],['trans','투과도'],['shade','Shade'],['country','구분'],['cond','조건'],['reqDate','의뢰일'],['age','경과','n'],['req','의뢰','n'],['done','가공','n'],['broken','파손','n'],['etc','기타','n'],['rest','잔량','n'],[null,'진행'],['last','최근 처리']];
+const COLS=[['no','순번'],['status','상태'],['batch','배치번호'],['model','제품모델'],['trans','투과도'],['shade','Shade'],['country','구분'],['cond','조건'],['reqDate','의뢰일'],['age','경과','n'],['req','의뢰','n'],['done','가공','n'],['broken','파손','n'],['etc','기타','n'],['rest','잔량','n'],['wait','검사 대기','n'],[null,'진행'],['last','최근 처리']];
 function render(){
   if(!D)return;
   const c=$('f-country').value,m=$('f-model').value,t=$('f-trans').value,s=$('f-status').value,q=$('f-q').value.trim().toLowerCase();
@@ -254,6 +280,59 @@ function render(){
     if(j.unknown)bad.push(`${h}: 알 수 없는 제작 구분이 있어 집계에서 뺐습니다.`)}
   $('mwarn').innerHTML=$('notice').innerHTML=bad.length?`<div class="notice warn"><b>수량을 확인해 주세요</b><ul>${bad.map(b=>`<li>${b}</li>`).join('')}</ul></div>`:'';
   table(L,T);daily(L);models(L);
+  document.body.classList.toggle('qcv',view==='qc');$('views').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===view));
+  if(view==='qc')qtable(jobs.filter(j=>(!c||j.country===c)&&(!m||j.model===m)&&(!t||j.trans===t)&&(!q||[j.batch,j.shade,j.cond,j.model].join(' ').toLowerCase().includes(q))));
+}
+/* ---------- 품질 검사 ---------- */
+const BAD=[['dim','치수'],['chip','치핑'],['broken','파손']];
+/** 작업을 로트(배치번호)별로 묶음. 파손 = 외주 파손 + 검사 파손 */
+function lots(L){
+  const g=new Map();
+  for(const j of L){if(!j.done&&!j.broken&&!j.qn)continue;
+    if(!g.has(j.batch))g.set(j.batch,{lot:j.batch,jobs:[],done:0,qn:0,ok:0,dim:0,chip:0,qb:0,ob:0,wait:0,who:[],last:null,recs:[]});
+    const x=g.get(j.batch);x.jobs.push(j);
+    for(const k of ['done','qn','ok','dim','chip','qb','wait'])x[k]+=j[k];x.ob+=j.broken;
+    for(const r of j.qlog){if(!x.who.includes(r.who))x.who.push(r.who);if(!x.last||r.d>x.last)x.last=r.d;x.recs.push(r)}}
+  return [...g.values()].map(x=>Object.assign(x,{no:Math.min(...x.jobs.map(j=>j.no)),broken:x.qb+x.ob,bad:x.dim+x.chip+x.qb+x.ob,
+    rate:x.qn?x.ok/(x.qn+x.ob):null})).sort((a,b)=>a.no-b.no);
+}
+const rate=v=>v==null?'–':(v*100).toFixed(1)+'%';
+function qtable(L){
+  const X=lots(L),Y=qtab==='wait'?X.filter(x=>x.wait>0):qtab==='bad'?X.filter(x=>x.bad>0):X,on=['f-country','f-model','f-trans','f-q'].some(i=>$(i).value);
+  $('mtabs').innerHTML=`<button data-t="qall" aria-pressed="${qtab==='all'}">전체 ${X.length}</button><button data-t="qwait" aria-pressed="${qtab==='wait'}">대기 ${X.filter(x=>x.wait>0).length}</button><button data-t="qbad" aria-pressed="${qtab==='bad'}">불량 ${X.filter(x=>x.bad>0).length}</button><button data-t="filter" aria-expanded="${document.body.classList.contains('filter')}">${on?'필터 적용 중':'검색·필터'}</button>`;
+  const S={};for(const k of ['done','qn','ok','dim','chip','qb','ob','broken','bad','wait'])S[k]=sum(Y,k);
+  $('qcnt').textContent=`${Y.length}건`;
+  $('qsum').innerHTML=`<span>검사 <b>${S.qn}</b></span><span>합격 <b>${S.ok}</b></span><span>불량 <b>${S.bad}</b></span><span>대기 <b>${S.wait}</b></span><span>합격률 <b>${rate(S.qn?S.ok/(S.qn+sum(Y.filter(x=>x.qn),'ob')):null)}</b></span>`;
+  const H=[['로트'],['순번','pc'],['제품','pc'],['가공','n pc'],['검사','n'],['합격','n'],['치수','n pc'],['치핑','n pc'],['파손','n pc'],['불량','n'],['대기','n'],['합격률','n'],['검사자','pc'],['최근 검사','pc']];
+  $('qhd').innerHTML=H.map(([l,c])=>`<th class="${c||''}">${l}</th>`).join('');
+  const num=(v,c='')=>`<td class="n ${c} ${v?'':'zero'}">${v}</td>`;
+  $('qbd').innerHTML=Y.map(x=>`<tr class="r" data-lot="${esc(x.lot)}"><td><button class="open" aria-label="로트 ${esc(x.lot)} 열기">${esc(x.lot.replace(/(.)\s*\(.*/,'$1'))}</button></td><td class="pc">${x.jobs.map(j=>j.no).join(', ')}</td><td class="pc">${esc([...new Set(x.jobs.map(j=>j.model))].join(', '))}</td>${num(x.done,'pc')+num(x.qn)+num(x.ok)+num(x.dim,'pc')+num(x.chip,'pc')}<td class="n pc ${x.broken?'':'zero'}" data-tip="외주 파손 ${x.ob}\n검사 파손 ${x.qb}">${x.broken}</td><td class="n ${x.bad?'bad':'zero'}">${x.bad}</td>${num(x.wait)}<td class="n">${rate(x.rate)}</td><td class="pc">${esc(x.who.join(', '))}</td><td class="pc">${md(x.last)}</td></tr>`).join('')||`<tr><td colspan="${H.length}"><div class="empty">${qtab==='wait'?'검사 대기 중인 로트가 없습니다.':qtab==='bad'?'불량이 있는 로트가 없습니다.':'가공한 로트가 없습니다.'}</div></td></tr>`;
+  $('qft').innerHTML=Y.length?`<tr><td>합계</td><td class="pc" colspan="2"></td>${num(S.done,'pc')+num(S.qn)+num(S.ok)+num(S.dim,'pc')+num(S.chip,'pc')+num(S.broken,'pc')+num(S.bad)+num(S.wait)}<td class="n">${rate(S.qn?S.ok/(S.qn+sum(Y.filter(x=>x.qn),'ob')):null)}</td><td class="pc" colspan="2"></td></tr>`:'';
+}
+const badText=x=>BAD.map(([k,l])=>x[k==='broken'?'qb':k]?`${l} ${x[k==='broken'?'qb':k]}`:'').filter(Boolean).join(', ');
+function showLot(lot,msg){
+  const x=lots(jobs).find(y=>y.lot===lot);if(!x){dlg.close();return}
+  const can=!!(D.admin||D.qcUser),sub=esc([...new Set(x.jobs.map(j=>[j.model,j.trans,j.shade].join(' ')))].join(' / '));
+  open(head(`로트 ${esc(lot)}`,sub)+`<div class="after">가공 ${x.done} · 검사 ${x.qn} · 합격 ${x.ok} · <b>불량 ${x.bad}</b> · 대기 ${x.wait} · 합격률 <b>${rate(x.rate)}</b><br><small>불량: 치수 ${x.dim} · 치핑 ${x.chip} · 파손 ${x.broken} (외주 ${x.ob} + 검사 ${x.qb})</small></div>`+
+  x.jobs.map(j=>`<div class="qj"><span>${j.no}번 ${esc(j.model)} · 가공 ${j.done} · 검사 대기 <b>${j.wait}</b></span>${can?`<button type="button" class="primary" data-qc="${j.no}">검사 입력</button>`:''}</div>`).join('')+
+  `<form class="sec" id="qr"><b>검사 기록</b><div class="err" role="alert"></div><ul class="hl">${x.recs.length?[...x.recs].sort((a,b)=>b.d.localeCompare(a.d)||b.at.localeCompare(a.at)).map(r=>{const bt=badText(r);return `<li data-id="${esc(r.id)}"><div class="ln"><span>${r.d.replace(/-/g,'.')} · ${esc(r.who)} · <b>검사 ${r.n} / 합격 ${r.ok}</b>${bt?` / <span class="bad">불량 ${r.n-r.ok}</span> (${bt})`:''}<small>${r.no}번${r.memo?' · '+esc(r.memo):''}${can?` · 입력 ${esc((r.at||'').slice(0,16))}`:''}</small></span>${can?'<button type="button" class="del" data-del>삭제</button>':''}</div></li>`}).join(''):'<li class="sub">아직 검사 기록이 없습니다.</li>'}</ul></form>`);
+  if(msg)toast(msg);if(!can)return;
+  const f=$('qr');f.onclick=e=>{const b=e.target.closest('[data-del]');if(!b)return;
+    if(!b.dataset.ok){b.dataset.ok=1;b.textContent='정말 삭제';return}
+    send(f,'qcdel',{id:b.closest('li').dataset.id},()=>showLot(lot,'검사 기록을 삭제했습니다.'))};
+}
+function qcForm(no,back){
+  const j=jobs.find(x=>x.no===no);if(!j){dlg.close();return}
+  open(head(`${j.no}. ${esc(j.batch)} 검사 입력`,`검사 대기 ${j.wait}개 · 검사자 ${esc(D.admin||D.qcUser)}`)+`<form><div class="f"><label>검사일<input type="date" name="date" value="${D.today}" max="${D.today}" required></label><label>검사 수량<input name="qty" type="number" inputmode="numeric" min="1" max="9999" value="${j.wait||''}" required></label>${BAD.map(([k,l])=>`<label>${l} 불량<input name="${k}" type="number" inputmode="numeric" min="0" max="9999" placeholder="0"></label>`).join('')}<label class="w">메모<input name="memo" maxlength="40" autocomplete="off"></label></div><div class="after" id="qaft"></div><div class="err" role="alert"></div><div class="acts"><button type="button" id="qback">뒤로</button><button class="primary">검사 저장</button></div></form>`);
+  const f=dlg.querySelector('form'),aft=$('qaft'),sv=f.querySelector('.primary');let okOver=false;
+  const calc=()=>{const v=val(f),n=+v.qty||0,nb=BAD.reduce((t,[k])=>t+(+v[k]||0),0);
+    aft.className='after'+(nb>n||n>j.wait?' over':'');
+    aft.innerHTML=nb>n?`불량 합계 <b>${nb}</b>개가 검사 수량보다 많습니다.`:`합격 <b>${n-nb}</b> · 불량 <b>${nb}</b>`+(n>j.wait?`<br>검사 대기 ${j.wait}개보다 <b>${n-j.wait}개 많습니다.</b> 수량을 확인해 주세요.`:'');return {n,nb}};
+  f.oninput=()=>{okOver=false;sv.textContent='검사 저장';calc()};calc();
+  $('qback').onclick=back;
+  f.onsubmit=e=>{e.preventDefault();const {n,nb}=calc();if(nb>n)return;
+    if(n>j.wait&&!okOver){okOver=true;sv.textContent='초과 수량 그대로 저장';return}
+    send(f,'qc',{no,...val(f)},()=>showLot(j.batch,'검사 결과를 저장했습니다. 단톡방 알림은 아직 보내지 않았습니다.'))};
 }
 function daily(L){
   const by={};let first=null,prev=0;
@@ -293,19 +372,22 @@ function table(L,T){
     return (typeof p==='number'?p-q:String(p).localeCompare(String(q),'ko'))*sortDir||a.no-b.no});
   const M=left?L.filter(j=>j.status!=='fin'):L;$('cnt').textContent=`${M.length}건`;
   const num=v=>`<td class="n ${v?'':'zero'}">${v}</td>`,none='<div class="empty">조건에 맞는 작업이 없습니다.</div>';
-  $('bd').innerHTML=M.map(j=>`<tr class="r ${j.status==='fin'?'fin':''}" data-no="${j.no}"><td><button class="open" aria-label="순번 ${j.no} 열기">${j.no}</button></td><td>${stat(j)}</td><td><b>${esc(j.batch)}</b></td><td>${esc(j.model)}</td><td>${esc(j.trans)}</td><td>${esc(j.shade)}</td><td>${esc(j.country)}</td><td>${esc(j.cond)}</td><td>${md(j.reqDate)}</td><td class="n">${age(j)}</td>${num(j.req)+num(j.done)+num(j.broken)+num(j.etc)}<td class="n rest ${j.rest?'':'zero'}">${j.rest}</td><td>${seg(j)}</td><td>${j.last?md(j.last):j.rest<j.req?'이전':'–'}</td></tr>`).join('')||`<tr><td colspan="${COLS.length}">${none}</td></tr>`;
+  $('bd').innerHTML=M.map(j=>`<tr class="r ${j.status==='fin'?'fin':''}" data-no="${j.no}"><td><button class="open" aria-label="순번 ${j.no} 열기">${j.no}</button></td><td>${stat(j)}</td><td><b>${esc(j.batch)}</b></td><td>${esc(j.model)}</td><td>${esc(j.trans)}</td><td>${esc(j.shade)}</td><td>${esc(j.country)}</td><td>${esc(j.cond)}</td><td>${md(j.reqDate)}</td><td class="n">${age(j)}</td>${num(j.req)+num(j.done)+num(j.broken)+num(j.etc)}<td class="n rest ${j.rest?'':'zero'}">${j.rest}</td>${num(j.wait)}<td>${seg(j)}</td><td>${j.last?md(j.last):j.rest<j.req?'이전':'–'}</td></tr>`).join('')||`<tr><td colspan="${COLS.length}">${none}</td></tr>`;
   const ic=k=>`<svg viewBox="0 0 14 14" aria-hidden="true">${ICON[k]}</svg>`,on=['f-country','f-model','f-trans','f-status','f-q'].some(i=>$(i).value);
   $('msum').innerHTML=`<span class="big">잔량 <b>${T.rest}</b></span><span>의뢰 <b>${T.req}</b></span><span>가공 <b>${T.done}</b></span><span>파손 <b>${T.broken}</b></span><span>기타 <b>${T.etc}</b></span>`;
   $('mtabs').innerHTML=`<button data-t="all" aria-pressed="${!left}">전체 ${L.length}</button><button data-t="left" aria-pressed="${left}">남은 작업 ${L.filter(j=>j.status!=='fin').length}</button><button data-t="filter" aria-expanded="${document.body.classList.contains('filter')}">${on?'필터 적용 중':'검색·필터'}</button>`;
   $('cards').innerHTML=M.length?`<table class="mt"><thead><tr><th class="n">번호</th><th>배치</th><th>제품</th><th class="n">의뢰</th><th class="n">가공</th><th class="n">파손</th><th class="n">기타</th><th class="n">잔량</th></tr></thead><tbody>${M.map(j=>`<tr class="${j.status==='fin'?'fin':''}" data-no="${j.no}"><td class="n"><button class="open" aria-label="순번 ${j.no} ${STAT[j.status]} 열기">${j.no}</button></td><td><span class="bt">${ic(j.status)}${esc(j.batch.replace(/(.)\s*\(.*/,'$1'))}</span></td><td>${esc([j.model,j.trans,j.shade].filter((v,i,a)=>v&&v!==j.batch&&a.indexOf(v)===i).join(' '))}</td>${num(j.req)+num(j.done)+num(j.broken)+num(j.etc)}<td class="n rest ${j.rest<0?'neg':j.rest?'':'zero'}">${j.rest}</td></tr>`).join('')}</tbody></table><div class="mkey">${['fin','work','wait','check'].map(k=>`<span>${ic(k)}${STAT[k]}</span>`).join('')}<span>기타 = 샘플 + 변경</span></div>`:none;
-  $('ft').innerHTML=M.length?`<tr><td colspan="10">합계</td>${['req','done','broken','etc','rest'].map(k=>`<td class="n">${sum(M,k)}</td>`).join('')}<td colspan="2"></td></tr>`:'';
+  $('ft').innerHTML=M.length?`<tr><td colspan="10">합계</td>${['req','done','broken','etc','rest','wait'].map(k=>`<td class="n">${sum(M,k)}</td>`).join('')}<td colspan="2"></td></tr>`:'';
 }
 
 /* ---------- 입력 창 ---------- */
 const dlg=$('dlg');
 const head=(t,s='')=>`<div class="dh"><div><h2>${t}</h2><div class="sub" style="margin:2px 0 0">${s}</div></div><button type="button" data-close>닫기</button></div>`;
 function open(html){dlg.innerHTML=html;if(!dlg.open)dlg.showModal();dlg.scrollTop=0}
-dlg.addEventListener('click',e=>{if(e.target.closest('[data-close]'))dlg.close()});
+dlg.addEventListener('click',e=>{if(e.target.closest('[data-close]'))return dlg.close();
+  const q=e.target.closest('[data-qc]'),v=e.target.closest('[data-lotv]');
+  if(q){const no=+q.dataset.qc,j=jobs.find(x=>x.no===no);qcForm(no,q.dataset.from==='job'?()=>showJob(no):()=>showLot(j.batch))}
+  else if(v)showLot(v.dataset.lotv)});
 /** 저장 중에는 버튼을 잠그고, 실패하면 입력값을 그대로 둔다. 같은 내용을 다시 눌러도 reqId가 같아 중복 기록되지 않는다. */
 async function send(form,action,p,done){
   const key=JSON.stringify([action,p]);if(form._k!==key){form._k=key;form._id=uid()}
@@ -317,7 +399,7 @@ async function send(form,action,p,done){
 const val=f=>Object.fromEntries(new FormData(f));
 function askCode(type,msg=''){
   const ad=type==='login';
-  open(`${ad?head('관리자 로그인','이 기기에서는 다음부터 코드를 묻지 않습니다.'):head('현황판 열기','처음 한 번만 입력합니다. 이름과 접속 시각이 기록됩니다.')}<form><div class="f">${ad?'':`<label class="w">이름<input name="who" minlength="2" maxlength="20" autocomplete="name" value="${esc(auth.name)}" required></label>`}<label class="w">${ad?'관리자 코드':'열람코드'}<input name="code" type="password" autocomplete="off" autocapitalize="none" value="${ad?'':esc(auth.view)}" required></label></div><div class="err" role="alert">${esc(msg)}</div><div class="acts"><button class="primary">확인</button></div></form>`);
+  open(`${ad?head('로그인','관리자 코드나 품질 코드를 넣어 주세요. 이 기기에서는 다음부터 묻지 않습니다.'):head('현황판 열기','처음 한 번만 입력합니다. 이름과 접속 시각이 기록됩니다.')}<form><div class="f">${ad?'':`<label class="w">이름<input name="who" minlength="2" maxlength="20" autocomplete="name" value="${esc(auth.name)}" required></label>`}<label class="w">${ad?'관리자·품질 코드':'열람코드'}<input name="code" type="password" autocomplete="off" autocapitalize="none" value="${ad?'':esc(auth.view)}" required></label></div><div class="err" role="alert">${esc(msg)}</div><div class="acts"><button class="primary">확인</button></div></form>`);
   const f=dlg.querySelector('form');(ad||auth.name?f.code:f.who).focus();
   f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector('.primary'),er=f.querySelector('.err');b.disabled=true;er.textContent='';
     try{if(ad){const r=await call('login',{code:f.code.value});auth.token=r.token;store.set('token',r.token)}
@@ -333,7 +415,9 @@ function newOrder(){
 function showJob(no,msg){
   const j=jobs.find(x=>x.no===no);if(!j){dlg.close();return}
   const ad=!!D.admin,sub=esc([j.model,j.trans,j.shade,j.country,j.cond].filter((v,i,a)=>v&&a.indexOf(v)===i).join(' · '));
+  const qcan=!!(D.admin||D.qcUser),qbad=j.dim+j.chip+j.qb+j.broken;
   open(head(`${j.no}. ${esc(j.batch)}`,sub)+`<div class="after">${stat(j)} · 의뢰 ${j.req} · 가공 ${j.done} · 파손 ${j.broken} · 기타 ${j.etc}${j.etc?` (샘플 ${j.sample}, 변경 ${j.change})`:''} · <b>잔량 ${j.rest}</b></div>`+
+  (j.done||j.qn||qcan?`<div class="qj"><span><b>품질 검사</b> · 검사 ${j.qn} · 합격 ${j.ok} · 불량 ${qbad} · 대기 <b>${j.wait}</b></span><span style="display:flex;gap:6px">${j.qn||j.broken?`<button type="button" data-lotv="${esc(j.batch)}">검사 기록</button>`:''}${qcan?`<button type="button" class="primary" data-qc="${j.no}" data-from="job">검사 입력</button>`:''}</span></div>`:'')+
   (ad?`<form id="fe"><div class="f"><label class="w">일자<input type="date" name="date" value="${D.today}" max="${D.today}" required></label>${['가공','파손','안산','12T'].map(k=>`<label>${LABEL[k]}<input name="${k}" type="number" inputmode="numeric" min="0" max="9999" placeholder="0"></label>`).join('')}<label class="w">추가 의뢰<input name="의뢰" type="number" inputmode="numeric" min="0" max="9999" placeholder="0"></label></div><div class="after" id="aft"></div><div class="err" role="alert"></div><div class="acts"><button class="primary">수량 저장</button></div></form>`:'')+
   `<div class="sec"><b>처리 이력</b><ul class="hl">${j.log.map(x=>`<li data-id="${esc(x.id)}"><div class="ln"><span>${x.d?x.d.replace(/-/g,'.'):esc(x.raw||'날짜 없음')} · <b>${esc(LABEL[x.kind]||x.kind)} ${x.q}개</b>${ad?`<small>입력 ${esc(x.by)} ${esc((x.at||'').slice(0,16))}</small>`:''}</span>${ad?'<button type="button" data-edit>수정</button>':''}</div></li>`).join('')}</ul></div>`+
   (ad?`<details class="sec"><summary>작업 정보 수정</summary><form id="fi"><div class="f">${infoFields(j)}</div><div class="err" role="alert"></div><div class="acts"><button>정보 저장</button></div></form></details>`:''));
@@ -367,10 +451,12 @@ async function notice(){
 
 /* ---------- 조작 ---------- */
 $('refresh').onclick=()=>refresh();$('print').onclick=()=>print();$('new').onclick=newOrder;$('notify').onclick=notice;
-$('login').onclick=()=>{if(D&&D.admin){auth.token='';store.set('token','');refresh()}else askCode('login')};
+$('login').onclick=()=>{if(D&&(D.admin||D.qcUser)){auth.token='';store.set('token','');refresh()}else askCode('login')};
 ['f-country','f-model','f-trans','f-status'].forEach(i=>$(i).onchange=render);$('f-q').oninput=render;
 $('menu').onclick=()=>$('menu').setAttribute('aria-expanded',document.body.classList.toggle('menu'));
-$('mtabs').onclick=e=>{const t=e.target.dataset.t;if(!t)return;if(t==='filter')document.body.classList.toggle('filter');else left=t==='left';render()};
+$('mtabs').onclick=e=>{const t=e.target.dataset.t;if(!t)return;if(t==='filter')document.body.classList.toggle('filter');else if(t[0]==='q')qtab=t.slice(1);else left=t==='left';render()};
+$('views').onclick=e=>{const v=e.target.dataset.v;if(!v)return;view=v;viewSet=true;render()};
+$('qbd').onclick=e=>{const r=e.target.closest('[data-lot]');if(r)showLot(r.dataset.lot)};
 $('reset').onclick=()=>{['f-country','f-model','f-trans','f-status','f-q'].forEach(i=>$(i).value='');sortKey='no';sortDir=1;render()};
 $('hd').onclick=e=>{const k=e.target.dataset.k;if(!k)return;if(sortKey===k)sortDir=-sortDir;else{sortKey=k;sortDir=1}render();document.querySelector(`[data-k="${k}"]`).focus()};
 $('hd').onkeydown=e=>{if((e.key==='Enter'||e.key===' ')&&e.target.dataset.k){e.preventDefault();e.target.click()}};
