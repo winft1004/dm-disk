@@ -31,7 +31,7 @@ button{cursor:pointer}
 .filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center}
 .filters label{display:flex;gap:6px;align-items:center;color:var(--ink2)}
 .filters label>*{color:var(--ink)}
-.kpis{display:grid;grid-template-columns:1.5fr repeat(4,1fr);gap:12px;margin-bottom:12px}
+.kpis{display:grid;grid-template-columns:1.5fr repeat(3,1fr) 1.5fr;gap:12px;margin-bottom:12px}
 .kpi .l{color:var(--ink2)}.kpi .v{font-size:32px;font-weight:650;line-height:1.2}.kpi.hero .v{font-size:52px;line-height:1.05}
 .kpi .s{color:var(--ink2);font-size:13px;margin-top:4px}
 .notice{background:var(--warnbg);border-radius:8px;padding:12px 16px;margin-bottom:12px}
@@ -66,7 +66,7 @@ tfoot td{font-weight:700;border-top:2px solid var(--axis);border-bottom:0}
 .empty{padding:24px;text-align:center;color:var(--ink2)}
 #tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--surface);padding:7px 10px;border-radius:6px;font-size:13px;white-space:pre-line;display:none;z-index:9}
 body.drag::after{content:"엑셀 파일을 여기에 놓으세요";position:fixed;inset:12px;border:3px dashed var(--done);border-radius:12px;background:var(--surface);opacity:.94;display:grid;place-items:center;font-size:28px;font-weight:650;z-index:10}
-@media screen and (max-width:1000px){.kpis{grid-template-columns:1fr 1fr}.kpi.hero{grid-column:1/-1}.charts{grid-template-columns:1fr}}
+@media screen and (max-width:1000px){.kpis{grid-template-columns:repeat(6,1fr)}.kpi{grid-column:span 2;order:1}.kpi.hero{grid-column:span 3;order:0}.charts{grid-template-columns:1fr}}
 @media screen and (max-width:600px){main{padding:14px 12px}.hist ol{columns:1}}
 @media print{@page{size:A4 landscape;margin:8mm}:root{color-scheme:light}body{font-size:10px;-webkit-print-color-adjust:exact;print-color-adjust:exact}main{max-width:none;padding:0}body{background:#fff}header button,.filters{display:none}header,.kpis,.charts,.notice{margin-bottom:6px;gap:6px}.kpi .v{font-size:20px}.kpi.hero .v{font-size:28px}.kpi .s,.sub,.legend,th{font-size:10px}h1{font-size:18px}h2{font-size:12px}#daily svg{height:130px}.mrow{padding:1px 0}.mbar{height:10px}td.rest{font-size:11px}.st svg{width:10px;height:10px}tfoot{display:table-row-group}.charts,.kpis{break-inside:avoid}th,td{padding:2px 5px}.wrap{overflow:visible}.seg{width:80px}tr{break-inside:avoid}.card{padding:8px}}
 
@@ -282,7 +282,7 @@ function render(){
   const T={};['req','done','broken','sample','change','etc','rest'].forEach(k=>T[k]=sum(L,k));
   const n=k=>L.filter(j=>j.status===k).length;
   const K=(l,v,s,h='')=>`<div class="card kpi ${h}"><div class="l">${l}</div><div class="v">${v.toLocaleString()}</div><div class="s">${s}</div></div>`;
-  $('kpis').innerHTML=K('잔량',T.rest,`대기 ${n('wait')}건 · 진행 중 ${n('work')}건 · 완료 ${n('fin')}건${n('check')?` · 수량 확인 ${n('check')}건`:''}`,'hero')+K('의뢰',T.req,`작업 ${L.length}건`)+K('가공',T.done,`의뢰 대비 ${pct(T.done,T.req)}`)+K('파손',T.broken,`파손율 ${pct(T.broken,T.done+T.broken)} (가공+파손 기준)`)+K('기타',T.etc,`샘플 ${T.sample} · 변경 ${T.change}`);
+  $('kpis').innerHTML=K('총 의뢰 수량',T.req,`작업 ${L.length}건`,'hero')+K('가공',T.done,`의뢰 대비 ${pct(T.done,T.req)}`)+K('파손',T.broken,`파손율 ${pct(T.broken,T.done+T.broken)} (가공+파손 기준)`)+K('기타',T.etc,`샘플 ${T.sample} · 변경 ${T.change}`)+K('잔량',T.rest,`대기 ${n('wait')}건 · 진행 중 ${n('work')}건 · 완료 ${n('fin')}건${n('check')?` · 수량 확인 ${n('check')}건`:''}`,'hero');
   const bad=[];
   for(const j of L){const h=`순번 ${j.no} ${esc(j.batch)}`;
     if(!j.req)bad.push(`${h}: 의뢰 기록이 없습니다.`);
@@ -414,7 +414,7 @@ function table(L,T){
   const num=v=>`<td class="n ${v?'':'zero'}">${v}</td>`,none='<div class="empty">조건에 맞는 작업이 없습니다.</div>';
   $('bd').innerHTML=M.map(j=>`<tr class="r ${j.status==='fin'?'fin':''}" data-no="${j.no}"><td><button class="open" aria-label="순번 ${j.no} 열기">${j.no}</button></td><td>${stat(j)}</td><td><b>${esc(j.batch)}</b></td><td>${esc(j.model)}</td><td>${esc(j.trans)}</td><td>${esc(j.shade)}</td><td>${esc(j.country)}</td><td>${esc(j.cond)}</td><td>${md(j.reqDate)}</td><td class="n">${age(j)}</td>${num(j.req)+num(j.done)+num(j.broken)+num(j.etc)}<td class="n rest ${j.rest?'':'zero'}">${j.rest}</td>${num(j.wait)}<td>${seg(j)}</td><td>${j.last?md(j.last):j.rest<j.req?'이전':'–'}</td></tr>`).join('')||`<tr><td colspan="${COLS.length}">${none}</td></tr>`;
   const ic=k=>`<svg viewBox="0 0 14 14" aria-hidden="true">${ICON[k]}</svg>`,on=['f-country','f-model','f-trans','f-status','f-q'].some(i=>$(i).value);
-  $('msum').innerHTML=`<span class="big">잔량 <b>${T.rest}</b></span><span>의뢰 <b>${T.req}</b></span><span>가공 <b>${T.done}</b></span><span>파손 <b>${T.broken}</b></span><span>기타 <b>${T.etc}</b></span>`;
+  $('msum').innerHTML=`<span class="big">총 의뢰 <b>${T.req}</b></span><span>가공 <b>${T.done}</b></span><span>파손 <b>${T.broken}</b></span><span>기타 <b>${T.etc}</b></span><span class="big">잔량 <b>${T.rest}</b></span>`;
   $('mtabs').innerHTML=`<button data-t="all" aria-pressed="${!left}">전체 ${L.length}</button><button data-t="left" aria-pressed="${left}">남은 작업 ${L.filter(j=>j.status!=='fin').length}</button><button data-t="filter" aria-expanded="${document.body.classList.contains('filter')}">${on?'필터 적용 중':'검색·필터'}</button>`;
   $('cards').innerHTML=M.length?`<table class="mt"><thead><tr><th class="n">번호</th><th>배치</th><th>제품</th><th class="n">의뢰</th><th class="n">가공</th><th class="n">파손</th><th class="n">기타</th><th class="n">잔량</th></tr></thead><tbody>${M.map(j=>`<tr class="${j.status==='fin'?'fin':''}" data-no="${j.no}"><td class="n"><button class="open" aria-label="순번 ${j.no} ${STAT[j.status]} 열기">${j.no}</button></td><td><span class="bt">${ic(j.status)}${esc(j.batch.replace(/(.)\s*\(.*/,'$1'))}</span></td><td>${esc([j.model,j.trans,j.shade].filter((v,i,a)=>v&&v!==j.batch&&a.indexOf(v)===i).join(' '))}</td>${num(j.req)+num(j.done)+num(j.broken)+num(j.etc)}<td class="n rest ${j.rest<0?'neg':j.rest?'':'zero'}">${j.rest}</td></tr>`).join('')}</tbody></table><div class="mkey">${['fin','work','wait','check'].map(k=>`<span>${ic(k)}${STAT[k]}</span>`).join('')}<span>기타 = 샘플 + 변경</span></div>`:none;
   $('ft').innerHTML=M.length?`<tr><td colspan="10">합계</td>${['req','done','broken','etc','rest','wait'].map(k=>`<td class="n">${sum(M,k)}</td>`).join('')}<td colspan="2"></td></tr>`:'';
